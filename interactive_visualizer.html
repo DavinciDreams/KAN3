@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuramoto Network Visualizer</title>
+  <style>
+    :root {
+      --bg: #f4efe7;
+      --panel: rgba(255, 252, 246, 0.82);
+      --panel-strong: rgba(255, 249, 238, 0.94);
+      --ink: #172027;
+      --muted: #5c6770;
+      --accent: #c45a3d;
+      --accent-2: #275d63;
+      --grid: rgba(23, 32, 39, 0.08);
+      --border: rgba(23, 32, 39, 0.12);
+      --shadow: 0 24px 60px rgba(45, 36, 24, 0.12);
+      --radius: 22px;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(196, 90, 61, 0.18), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(39, 93, 99, 0.14), transparent 32%),
+        linear-gradient(135deg, #efe6d8 0%, #f7f4ed 42%, #ece7dd 100%);
+    }
+
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .title-panel {
+      padding: 30px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .title-panel::after {
+      content: "";
+      position: absolute;
+      inset: auto -10% -40% auto;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(196, 90, 61, 0.18), transparent 68%);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 4vw, 4.2rem);
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 44rem;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 20px;
+    }
+
+    .stat-card {
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+
+    .stat-card .label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .controls {
+      padding: 22px;
+      position: sticky;
+      top: 22px;
+    }
+
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 0.86rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
+    .control-group {
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .control-group:last-of-type {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 0.94rem;
+    }
+
+    .value-badge {
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      color: var(--accent-2);
+    }
+
+    input[type="range"],
+    select {
+      width: 100%;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+
+    select {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary {
+      background: var(--ink);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(23, 32, 39, 0.18);
+    }
+
+    .secondary {
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .viz-stack {
+      display: grid;
+      gap: 20px;
+    }
+
+    .canvas-panel {
+      padding: 18px;
+    }
+
+    .canvas-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .canvas-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .canvas-meta {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.46)),
+        repeating-linear-gradient(
+          0deg,
+          transparent 0 27px,
+          rgba(23, 32, 39, 0.02) 27px 28px
+        );
+      border: 1px solid var(--border);
+    }
+
+    .notes {
+      padding: 16px 18px 20px;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .preset-grid button {
+      padding: 10px 8px;
+      font-size: 0.86rem;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .snapshot-box {
+      width: 100%;
+      min-height: 88px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.76);
+      color: var(--ink);
+      font: 12px/1.4 var(--mono);
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .hero,
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        position: static;
+      }
+
+      .stat-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .shell {
+        padding: 18px;
+      }
+
+      .stat-grid,
+      .button-row {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      h1 {
+        font-size: 2.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <div class="panel title-panel">
+        <h1>Kuramoto Network Lab</h1>
+        <p class="subtitle">
+          Explore synchronization as coupled oscillators pull their phases into alignment.
+          Adjust topology, frequency spread, coupling strength, and simulation speed in real time.
+        </p>
+      </div>
+      <div class="panel stat-grid">
+        <div class="stat-card">
+          <span class="label">Coherence</span>
+          <div class="value" id="coherenceStat">0.000</div>
+        </div>
+        <div class="stat-card">
+          <span class="label">Mean Phase</span>
+          <div class="value" id="meanPhaseStat">0.00</div>
+        </div>
+        <div class="stat-card">
+          <span class="label">Time</span>
+          <div class="value" id="timeStat">0.00</div>
+        </div>
+        <div class="stat-card">
+          <span class="label">Natural Spread</span>
+          <div class="value" id="spreadStat">0.40</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <aside class="panel controls">
+        <h2 class="section-title">Controls</h2>
+
+        <div class="control-group">
+          <label for="preset">Preset</label>
+          <select id="preset">
+            <option value="custom">Custom</option>
+            <option value="locked">Locked</option>
+            <option value="transition">Transition</option>
+            <option value="drifting">Drifting</option>
+          </select>
+          <div class="preset-grid">
+            <button class="secondary" id="presetLocked">Locked</button>
+            <button class="secondary" id="presetTransition">Transition</button>
+            <button class="secondary" id="presetDrifting">Drifting</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="count">
+            Oscillators
+            <span class="value-badge" id="countValue">24</span>
+          </label>
+          <input id="count" type="range" min="4" max="96" step="2" value="24">
+        </div>
+
+        <div class="control-group">
+          <label for="coupling">
+            Coupling
+            <span class="value-badge" id="couplingValue">0.60</span>
+          </label>
+          <input id="coupling" type="range" min="0" max="2.5" step="0.01" value="0.60">
+        </div>
+
+        <div class="control-group">
+          <label for="spread">
+            Frequency Spread
+            <span class="value-badge" id="spreadValue">0.40</span>
+          </label>
+          <input id="spread" type="range" min="0.05" max="1.50" step="0.01" value="0.40">
+        </div>
+
+        <div class="control-group">
+          <label for="dt">
+            Time Step
+            <span class="value-badge" id="dtValue">0.020</span>
+          </label>
+          <input id="dt" type="range" min="0.005" max="0.08" step="0.001" value="0.020">
+        </div>
+
+        <div class="control-group">
+          <label for="speed">
+            Render Speed
+            <span class="value-badge" id="speedValue">1.0x</span>
+          </label>
+          <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1">
+        </div>
+
+        <div class="control-group">
+          <label for="topology">Topology</label>
+          <select id="topology">
+            <option value="all">All-to-all</option>
+            <option value="ring">Ring</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="integrator">Integrator</label>
+          <select id="integrator">
+            <option value="rk4">RK4</option>
+            <option value="euler">Euler</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="snapshotData">Snapshot</label>
+          <textarea
+            id="snapshotData"
+            class="snapshot-box"
+            placeholder="Parameter snapshot JSON appears here"
+          ></textarea>
+          <div class="button-row">
+            <button class="secondary" id="exportSnapshot">Export</button>
+            <button class="secondary" id="importSnapshot">Import</button>
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button class="primary" id="playPause">Pause</button>
+          <button class="secondary" id="reset">Reset</button>
+          <button class="secondary" id="randomize">Randomize</button>
+          <button class="secondary" id="seeded">Seeded Set</button>
+        </div>
+
+        <div class="notes">
+          Stronger coupling pushes the order parameter toward 1. In ring topology, synchronization usually
+          takes longer because each oscillator only feels its two neighbors.
+        </div>
+      </aside>
+
+      <div class="viz-stack">
+        <section class="panel canvas-panel">
+          <div class="canvas-head">
+            <h2>Phase Circle</h2>
+            <div class="canvas-meta" id="phaseMeta">unit circle view</div>
+          </div>
+          <canvas id="phaseCanvas" width="880" height="520"></canvas>
+        </section>
+
+        <section class="panel canvas-panel">
+          <div class="canvas-head">
+            <h2>Coherence Timeline</h2>
+            <div class="canvas-meta" id="historyMeta">recent order parameter history</div>
+          </div>
+          <canvas id="historyCanvas" width="880" height="280"></canvas>
+        </section>
+
+        <section class="panel canvas-panel">
+          <div class="canvas-head">
+            <h2>Topology View</h2>
+            <div class="canvas-meta" id="networkMeta">structural coupling map</div>
+          </div>
+          <canvas id="networkCanvas" width="880" height="320"></canvas>
+        </section>
+
+        <section class="panel canvas-panel">
+          <div class="canvas-head">
+            <h2>Coupling Sweep</h2>
+            <div class="canvas-meta" id="sweepMeta">mean final coherence across coupling strengths</div>
+          </div>
+          <div class="mini-grid">
+            <button class="secondary" id="runSweep">Run Sweep</button>
+            <button class="secondary" id="useBestCoupling">Use Best Coupling</button>
+            <button class="secondary" id="exportSweepCsv">Export Sweep CSV</button>
+            <button class="secondary" id="runSweep2d">Run 2D Sweep</button>
+          </div>
+          <canvas id="sweepCanvas" width="880" height="280"></canvas>
+          <canvas id="sweep2dCanvas" width="880" height="320"></canvas>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TAU = Math.PI * 2;
+
+    function mulberry32(seed) {
+      let state = seed >>> 0;
+      return function () {
+        state |= 0;
+        state = (state + 0x6D2B79F5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gaussian(rng, mean = 0, stddev = 1) {
+      let u = 0;
+      let v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      const mag = Math.sqrt(-2 * Math.log(u));
+      const z = mag * Math.cos(TAU * v);
+      return mean + z * stddev;
+    }
+
+    class KuramotoSimulator {
+      constructor() {
+        this.seed = 7;
+        this.maxHistory = 720;
+        this.maxTrails = 18;
+        this.history = [];
+        this.phaseTrails = [];
+        this.setConfig({
+          count: 24,
+          coupling: 0.6,
+          spread: 0.4,
+          dt: 0.02,
+          speed: 1,
+          topology: "all",
+          integrator: "rk4"
+        });
+        this.reset(this.seed);
+      }
+
+      setConfig(next) {
+        this.config = { ...this.config, ...next };
+      }
+
+      reset(seed = this.seed) {
+        this.seed = seed;
+        this.rng = mulberry32(seed);
+        this.time = 0;
+        this.naturalFrequencies = Array.from(
+          { length: this.config.count },
+          () => gaussian(this.rng, 0, this.config.spread)
+        );
+        this.phases = Array.from(
+          { length: this.config.count },
+          () => this.rng() * TAU
+        );
+        this.history = [];
+        this.phaseTrails = Array.from({ length: this.config.count }, () => []);
+        this.record();
+      }
+
+      resizeState() {
+        this.reset(this.seed);
+      }
+
+      derivatives(phases) {
+        const out = new Array(this.config.count);
+        for (let i = 0; i < this.config.count; i += 1) {
+          let interaction = 0;
+          if (this.config.topology === "ring") {
+            const left = (i - 1 + this.config.count) % this.config.count;
+            const right = (i + 1) % this.config.count;
+            interaction += Math.sin(phases[left] - phases[i]);
+            interaction += Math.sin(phases[right] - phases[i]);
+          } else {
+            for (let j = 0; j < this.config.count; j += 1) {
+              if (i !== j) {
+                interaction += Math.sin(phases[j] - phases[i]);
+              }
+            }
+          }
+          out[i] = this.naturalFrequencies[i] + this.config.coupling * interaction;
+        }
+        return out;
+      }
+
+      wrap(theta) {
+        return ((theta % TAU) + TAU) % TAU;
+      }
+
+      step() {
+        const dt = this.config.dt;
+        const current = this.phases.slice();
+
+        if (this.config.integrator === "euler") {
+          const k1 = this.derivatives(current);
+          this.phases = current.map((value, index) => this.wrap(value + dt * k1[index]));
+        } else {
+          const k1 = this.derivatives(current);
+          const p2 = current.map((value, index) => value + 0.5 * dt * k1[index]);
+          const k2 = this.derivatives(p2);
+          const p3 = current.map((value, index) => value + 0.5 * dt * k2[index]);
+          const k3 = this.derivatives(p3);
+          const p4 = current.map((value, index) => value + dt * k3[index]);
+          const k4 = this.derivatives(p4);
+          this.phases = current.map((value, index) =>
+            this.wrap(value + (dt / 6) * (k1[index] + 2 * k2[index] + 2 * k3[index] + k4[index]))
+          );
+        }
+
+        this.time += dt;
+        this.record();
+      }
+
+      orderParameter() {
+        let real = 0;
+        let imag = 0;
+        for (const phase of this.phases) {
+          real += Math.cos(phase);
+          imag += Math.sin(phase);
+        }
+        real /= this.config.count;
+        imag /= this.config.count;
+        return {
+          coherence: Math.hypot(real, imag),
+          meanPhase: Math.atan2(imag, real)
+        };
+      }
+
+      record() {
+        const snapshot = this.orderParameter();
+        this.history.push({
+          time: this.time,
+          coherence: snapshot.coherence,
+          meanPhase: snapshot.meanPhase
+        });
+        for (let i = 0; i < this.config.count; i += 1) {
+          this.phaseTrails[i].push(this.phases[i]);
+          if (this.phaseTrails[i].length > this.maxTrails) {
+            this.phaseTrails[i].shift();
+          }
+        }
+        if (this.history.length > this.maxHistory) {
+          this.history.shift();
+        }
+      }
+    }
+
+    const elements = {
+      count: document.getElementById("count"),
+      coupling: document.getElementById("coupling"),
+      spread: document.getElementById("spread"),
+      dt: document.getElementById("dt"),
+      speed: document.getElementById("speed"),
+      topology: document.getElementById("topology"),
+      integrator: document.getElementById("integrator"),
+      preset: document.getElementById("preset"),
+      presetLocked: document.getElementById("presetLocked"),
+      presetTransition: document.getElementById("presetTransition"),
+      presetDrifting: document.getElementById("presetDrifting"),
+      snapshotData: document.getElementById("snapshotData"),
+      exportSnapshot: document.getElementById("exportSnapshot"),
+      importSnapshot: document.getElementById("importSnapshot"),
+      playPause: document.getElementById("playPause"),
+      reset: document.getElementById("reset"),
+      randomize: document.getElementById("randomize"),
+      seeded: document.getElementById("seeded"),
+      runSweep: document.getElementById("runSweep"),
+      useBestCoupling: document.getElementById("useBestCoupling"),
+      exportSweepCsv: document.getElementById("exportSweepCsv"),
+      runSweep2d: document.getElementById("runSweep2d"),
+      countValue: document.getElementById("countValue"),
+      couplingValue: document.getElementById("couplingValue"),
+      spreadValue: document.getElementById("spreadValue"),
+      dtValue: document.getElementById("dtValue"),
+      speedValue: document.getElementById("speedValue"),
+      coherenceStat: document.getElementById("coherenceStat"),
+      meanPhaseStat: document.getElementById("meanPhaseStat"),
+      timeStat: document.getElementById("timeStat"),
+      spreadStat: document.getElementById("spreadStat"),
+      phaseMeta: document.getElementById("phaseMeta"),
+      historyMeta: document.getElementById("historyMeta"),
+      networkMeta: document.getElementById("networkMeta"),
+      sweepMeta: document.getElementById("sweepMeta"),
+      phaseCanvas: document.getElementById("phaseCanvas"),
+      historyCanvas: document.getElementById("historyCanvas"),
+      networkCanvas: document.getElementById("networkCanvas"),
+      sweepCanvas: document.getElementById("sweepCanvas"),
+      sweep2dCanvas: document.getElementById("sweep2dCanvas")
+    };
+
+    const phaseCtx = elements.phaseCanvas.getContext("2d");
+    const historyCtx = elements.historyCanvas.getContext("2d");
+    const networkCtx = elements.networkCanvas.getContext("2d");
+    const sweepCtx = elements.sweepCanvas.getContext("2d");
+    const sweep2dCtx = elements.sweep2dCanvas.getContext("2d");
+    const simulator = new KuramotoSimulator();
+    let playing = true;
+    let lastFrame = performance.now();
+    let sweepResults = [];
+    let sweep2dResults = [];
+
+    const PRESETS = {
+      locked: {
+        count: 28,
+        coupling: 1.35,
+        spread: 0.18,
+        dt: 0.018,
+        speed: 1.0,
+        topology: "all",
+        integrator: "rk4"
+      },
+      transition: {
+        count: 32,
+        coupling: 0.34,
+        spread: 0.42,
+        dt: 0.02,
+        speed: 1.0,
+        topology: "all",
+        integrator: "rk4"
+      },
+      drifting: {
+        count: 30,
+        coupling: 0.09,
+        spread: 0.72,
+        dt: 0.022,
+        speed: 1.0,
+        topology: "ring",
+        integrator: "rk4"
+      }
+    };
+
+    function syncLabels() {
+      elements.countValue.textContent = simulator.config.count;
+      elements.couplingValue.textContent = Number(simulator.config.coupling).toFixed(2);
+      elements.spreadValue.textContent = Number(simulator.config.spread).toFixed(2);
+      elements.dtValue.textContent = Number(simulator.config.dt).toFixed(3);
+      elements.speedValue.textContent = `${Number(simulator.config.speed).toFixed(2).replace(/\.00$/, "")}x`;
+      elements.spreadStat.textContent = Number(simulator.config.spread).toFixed(2);
+    }
+
+    function currentSnapshot() {
+      return {
+        preset: elements.preset.value,
+        seed: simulator.seed,
+        count: simulator.config.count,
+        coupling: Number(simulator.config.coupling.toFixed(4)),
+        spread: Number(simulator.config.spread.toFixed(4)),
+        dt: Number(simulator.config.dt.toFixed(4)),
+        speed: Number(simulator.config.speed.toFixed(2)),
+        topology: simulator.config.topology,
+        integrator: simulator.config.integrator
+      };
+    }
+
+    function loadControlsFromConfig(config) {
+      elements.count.value = config.count;
+      elements.coupling.value = config.coupling;
+      elements.spread.value = config.spread;
+      elements.dt.value = config.dt;
+      elements.speed.value = config.speed;
+      elements.topology.value = config.topology;
+      elements.integrator.value = config.integrator;
+    }
+
+    function applyPreset(name) {
+      const preset = PRESETS[name];
+      if (!preset) {
+        return;
+      }
+      elements.preset.value = name;
+      loadControlsFromConfig(preset);
+      applyControls({ hardReset: true });
+    }
+
+    function exportSnapshot() {
+      elements.snapshotData.value = JSON.stringify(currentSnapshot(), null, 2);
+    }
+
+    function importSnapshot() {
+      let parsed;
+      try {
+        parsed = JSON.parse(elements.snapshotData.value);
+      } catch (error) {
+        elements.sweepMeta.textContent = "snapshot import failed: invalid JSON";
+        return;
+      }
+
+      const next = {
+        count: Math.max(4, Math.min(96, Number(parsed.count) || simulator.config.count)),
+        coupling: Math.max(0, Math.min(2.5, Number(parsed.coupling) || simulator.config.coupling)),
+        spread: Math.max(0.05, Math.min(1.5, Number(parsed.spread) || simulator.config.spread)),
+        dt: Math.max(0.005, Math.min(0.08, Number(parsed.dt) || simulator.config.dt)),
+        speed: Math.max(0.25, Math.min(4, Number(parsed.speed) || simulator.config.speed)),
+        topology: parsed.topology === "ring" ? "ring" : "all",
+        integrator: parsed.integrator === "euler" ? "euler" : "rk4"
+      };
+
+      elements.preset.value = parsed.preset && PRESETS[parsed.preset] ? parsed.preset : "custom";
+      loadControlsFromConfig(next);
+      applyControls({ hardReset: true });
+      if (Number.isFinite(Number(parsed.seed))) {
+        simulator.reset(Number(parsed.seed));
+      }
+      exportSnapshot();
+      render();
+    }
+
+    function simulateSweep(config, seed, coupling) {
+      const rng = mulberry32(seed);
+      const naturalFrequencies = Array.from({ length: config.count }, () => gaussian(rng, 0, config.spread));
+      let phases = Array.from({ length: config.count }, () => rng() * TAU);
+
+      function wrap(theta) {
+        return ((theta % TAU) + TAU) % TAU;
+      }
+
+      function derivatives(localPhases) {
+        const out = new Array(config.count);
+        for (let i = 0; i < config.count; i += 1) {
+          let interaction = 0;
+          if (config.topology === "ring") {
+            const left = (i - 1 + config.count) % config.count;
+            const right = (i + 1) % config.count;
+            interaction += Math.sin(localPhases[left] - localPhases[i]);
+            interaction += Math.sin(localPhases[right] - localPhases[i]);
+          } else {
+            for (let j = 0; j < config.count; j += 1) {
+              if (i !== j) {
+                interaction += Math.sin(localPhases[j] - localPhases[i]);
+              }
+            }
+          }
+          out[i] = naturalFrequencies[i] + coupling * interaction;
+        }
+        return out;
+      }
+
+      for (let step = 0; step < 260; step += 1) {
+        if (config.integrator === "euler") {
+          const k1 = derivatives(phases);
+          phases = phases.map((value, index) => wrap(value + config.dt * k1[index]));
+        } else {
+          const k1 = derivatives(phases);
+          const p2 = phases.map((value, index) => value + 0.5 * config.dt * k1[index]);
+          const k2 = derivatives(p2);
+          const p3 = phases.map((value, index) => value + 0.5 * config.dt * k2[index]);
+          const k3 = derivatives(p3);
+          const p4 = phases.map((value, index) => value + config.dt * k3[index]);
+          const k4 = derivatives(p4);
+          phases = phases.map((value, index) =>
+            wrap(value + (config.dt / 6) * (k1[index] + 2 * k2[index] + 2 * k3[index] + k4[index]))
+          );
+        }
+      }
+
+      let real = 0;
+      let imag = 0;
+      for (const phase of phases) {
+        real += Math.cos(phase);
+        imag += Math.sin(phase);
+      }
+      return Math.hypot(real / config.count, imag / config.count);
+    }
+
+    function runSweep() {
+      const base = currentSnapshot();
+      const couplings = [];
+      for (let i = 0; i <= 20; i += 1) {
+        couplings.push((2.5 * i) / 20);
+      }
+      sweepResults = couplings.map((value) => ({
+        coupling: value,
+        coherence: simulateSweep(base, simulator.seed, value)
+      }));
+      const best = sweepResults.reduce((top, item) => (item.coherence > top.coherence ? item : top), sweepResults[0]);
+      elements.sweepMeta.textContent = `best coupling ${best.coupling.toFixed(2)} | coherence ${best.coherence.toFixed(3)}`;
+      render();
+    }
+
+    function exportSweepCsv() {
+      if (sweepResults.length === 0) {
+        elements.sweepMeta.textContent = "run a sweep before exporting csv";
+        return;
+      }
+      const rows = ["coupling,coherence"];
+      for (const point of sweepResults) {
+        rows.push(`${point.coupling.toFixed(4)},${point.coherence.toFixed(6)}`);
+      }
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "kuramoto_sweep.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function runSweep2d() {
+      const couplings = Array.from({ length: 13 }, (_, i) => (2.5 * i) / 12);
+      const spreads = Array.from({ length: 11 }, (_, i) => 0.05 + (1.45 * i) / 10);
+      const base = currentSnapshot();
+      sweep2dResults = spreads.map((spread) =>
+        couplings.map((coupling) =>
+          simulateSweep({ ...base, spread }, simulator.seed, coupling)
+        )
+      );
+
+      let best = { coherence: -1, coupling: 0, spread: 0 };
+      for (let row = 0; row < spreads.length; row += 1) {
+        for (let col = 0; col < couplings.length; col += 1) {
+          const coherence = sweep2dResults[row][col];
+          if (coherence > best.coherence) {
+            best = { coherence, coupling: couplings[col], spread: spreads[row] };
+          }
+        }
+      }
+      elements.sweepMeta.textContent =
+        `2d best k=${best.coupling.toFixed(2)} spread=${best.spread.toFixed(2)} coherence=${best.coherence.toFixed(3)}`;
+      render();
+    }
+
+    function applyControls({ hardReset = false } = {}) {
+      const nextConfig = {
+        count: Number(elements.count.value),
+        coupling: Number(elements.coupling.value),
+        spread: Number(elements.spread.value),
+        dt: Number(elements.dt.value),
+        speed: Number(elements.speed.value),
+        topology: elements.topology.value,
+        integrator: elements.integrator.value
+      };
+
+      const needsReset =
+        hardReset ||
+        nextConfig.count !== simulator.config.count ||
+        nextConfig.spread !== simulator.config.spread ||
+        nextConfig.topology !== simulator.config.topology;
+
+      simulator.setConfig(nextConfig);
+      syncLabels();
+      if (!hardReset && elements.preset.value !== "custom") {
+        const presetName = elements.preset.value;
+        const preset = PRESETS[presetName];
+        const isSamePreset = preset && Object.entries(preset).every(([key, value]) => nextConfig[key] === value);
+        if (!isSamePreset) {
+          elements.preset.value = "custom";
+        }
+      }
+
+      if (needsReset) {
+        simulator.resizeState();
+      }
+
+      render();
+    }
+
+    function drawPhaseCircle() {
+      const { width, height } = elements.phaseCanvas;
+      phaseCtx.clearRect(0, 0, width, height);
+
+      const cx = width * 0.32;
+      const cy = height * 0.5;
+      const radius = Math.min(width, height) * 0.33;
+
+      phaseCtx.strokeStyle = "rgba(23, 32, 39, 0.16)";
+      phaseCtx.lineWidth = 1;
+      phaseCtx.beginPath();
+      phaseCtx.arc(cx, cy, radius, 0, TAU);
+      phaseCtx.stroke();
+
+      for (let i = 0; i < 12; i += 1) {
+        const angle = (i / 12) * TAU;
+        const inner = radius - 8;
+        const outer = radius + 8;
+        phaseCtx.beginPath();
+        phaseCtx.moveTo(cx + inner * Math.cos(angle), cy + inner * Math.sin(angle));
+        phaseCtx.lineTo(cx + outer * Math.cos(angle), cy + outer * Math.sin(angle));
+        phaseCtx.stroke();
+      }
+
+      const summary = simulator.orderParameter();
+      const palette = ["#c45a3d", "#275d63", "#94785d", "#22543d", "#7d4d9e"];
+
+      simulator.phases.forEach((phase, index) => {
+        const trail = simulator.phaseTrails[index];
+        for (let t = 1; t < trail.length; t += 1) {
+          const alpha = t / trail.length;
+          phaseCtx.strokeStyle = `rgba(39, 93, 99, ${0.08 + alpha * 0.18})`;
+          phaseCtx.lineWidth = 1.5;
+          phaseCtx.beginPath();
+          phaseCtx.moveTo(
+            cx + radius * Math.cos(trail[t - 1]),
+            cy + radius * Math.sin(trail[t - 1])
+          );
+          phaseCtx.lineTo(
+            cx + radius * Math.cos(trail[t]),
+            cy + radius * Math.sin(trail[t])
+          );
+          phaseCtx.stroke();
+        }
+
+        const x = cx + radius * Math.cos(phase);
+        const y = cy + radius * Math.sin(phase);
+        phaseCtx.fillStyle = palette[index % palette.length];
+        phaseCtx.beginPath();
+        phaseCtx.arc(x, y, simulator.config.count > 48 ? 4 : 6, 0, TAU);
+        phaseCtx.fill();
+      });
+
+      phaseCtx.strokeStyle = "#172027";
+      phaseCtx.lineWidth = 3;
+      phaseCtx.beginPath();
+      phaseCtx.moveTo(cx, cy);
+      phaseCtx.lineTo(
+        cx + radius * summary.coherence * Math.cos(summary.meanPhase),
+        cy + radius * summary.coherence * Math.sin(summary.meanPhase)
+      );
+      phaseCtx.stroke();
+
+      const chartX = width * 0.58;
+      const chartY = 68;
+      const chartW = width * 0.34;
+      const chartH = height - 136;
+
+      phaseCtx.strokeStyle = "rgba(23, 32, 39, 0.08)";
+      phaseCtx.lineWidth = 1;
+      for (let i = 0; i <= 4; i += 1) {
+        const y = chartY + (chartH * i) / 4;
+        phaseCtx.beginPath();
+        phaseCtx.moveTo(chartX, y);
+        phaseCtx.lineTo(chartX + chartW, y);
+        phaseCtx.stroke();
+      }
+
+      phaseCtx.strokeStyle = "#c45a3d";
+      phaseCtx.lineWidth = 2;
+      simulator.phases.forEach((phase, index) => {
+        const x = chartX + (chartW * index) / Math.max(1, simulator.config.count - 1);
+        const y = chartY + chartH * (1 - phase / TAU);
+        if (index === 0) {
+          phaseCtx.beginPath();
+          phaseCtx.moveTo(x, y);
+        } else {
+          phaseCtx.lineTo(x, y);
+        }
+      });
+      phaseCtx.stroke();
+
+      phaseCtx.fillStyle = "#172027";
+      phaseCtx.font = "13px IBM Plex Mono, monospace";
+      phaseCtx.fillText("Phase index map", chartX, chartY - 18);
+      phaseCtx.fillText("2pi", chartX + chartW + 10, chartY + 5);
+      phaseCtx.fillText("0", chartX + chartW + 10, chartY + chartH + 4);
+    }
+
+    function drawHistory() {
+      const { width, height } = elements.historyCanvas;
+      historyCtx.clearRect(0, 0, width, height);
+
+      const pad = { top: 24, right: 22, bottom: 36, left: 48 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const data = simulator.history;
+      const t0 = data[0]?.time ?? 0;
+      const t1 = data[data.length - 1]?.time ?? 1;
+      const range = Math.max(1e-6, t1 - t0);
+
+      historyCtx.strokeStyle = "rgba(23, 32, 39, 0.1)";
+      historyCtx.lineWidth = 1;
+      for (let i = 0; i <= 5; i += 1) {
+        const y = pad.top + (plotH * i) / 5;
+        historyCtx.beginPath();
+        historyCtx.moveTo(pad.left, y);
+        historyCtx.lineTo(width - pad.right, y);
+        historyCtx.stroke();
+      }
+
+      historyCtx.strokeStyle = "#275d63";
+      historyCtx.lineWidth = 2.5;
+      data.forEach((point, index) => {
+        const x = pad.left + ((point.time - t0) / range) * plotW;
+        const y = pad.top + (1 - point.coherence) * plotH;
+        if (index === 0) {
+          historyCtx.beginPath();
+          historyCtx.moveTo(x, y);
+        } else {
+          historyCtx.lineTo(x, y);
+        }
+      });
+      historyCtx.stroke();
+
+      historyCtx.fillStyle = "#172027";
+      historyCtx.font = "12px IBM Plex Mono, monospace";
+      historyCtx.fillText("1.0", 14, pad.top + 4);
+      historyCtx.fillText("0.0", 14, pad.top + plotH + 4);
+      historyCtx.fillText(t0.toFixed(1), pad.left, height - 12);
+      historyCtx.fillText(t1.toFixed(1), width - pad.right - 28, height - 12);
+    }
+
+    function drawNetwork() {
+      const { width, height } = elements.networkCanvas;
+      networkCtx.clearRect(0, 0, width, height);
+
+      const leftW = width * 0.52;
+      const cx = leftW * 0.5;
+      const cy = height * 0.5;
+      const radius = Math.min(leftW, height) * 0.34;
+      const positions = simulator.phases.map((_, index) => {
+        const angle = (index / simulator.config.count) * TAU - Math.PI / 2;
+        return {
+          x: cx + radius * Math.cos(angle),
+          y: cy + radius * Math.sin(angle)
+        };
+      });
+
+      networkCtx.strokeStyle = "rgba(23, 32, 39, 0.1)";
+      networkCtx.lineWidth = 1;
+
+      if (simulator.config.topology === "ring") {
+        for (let i = 0; i < simulator.config.count; i += 1) {
+          const a = positions[i];
+          const b = positions[(i + 1) % simulator.config.count];
+          networkCtx.beginPath();
+          networkCtx.moveTo(a.x, a.y);
+          networkCtx.lineTo(b.x, b.y);
+          networkCtx.stroke();
+        }
+      } else {
+        const maxLinks = Math.min(simulator.config.count, 16);
+        for (let i = 0; i < maxLinks; i += 1) {
+          for (let j = i + 1; j < maxLinks; j += 1) {
+            const a = positions[i];
+            const b = positions[j];
+            networkCtx.beginPath();
+            networkCtx.moveTo(a.x, a.y);
+            networkCtx.lineTo(b.x, b.y);
+            networkCtx.stroke();
+          }
+        }
+      }
+
+      positions.forEach((point, index) => {
+        const phase = simulator.phases[index];
+        const hue = Math.round((phase / TAU) * 360);
+        networkCtx.fillStyle = `hsl(${hue} 60% 48%)`;
+        networkCtx.beginPath();
+        networkCtx.arc(point.x, point.y, simulator.config.count > 48 ? 4 : 6, 0, TAU);
+        networkCtx.fill();
+      });
+
+      const heatX = width * 0.62;
+      const heatY = 32;
+      const heatW = width * 0.3;
+      const heatH = height - 64;
+      const cell = Math.min(heatW, heatH) / simulator.config.count;
+      const cellW = cell;
+      const cellH = cell;
+
+      for (let i = 0; i < simulator.config.count; i += 1) {
+        for (let j = 0; j < simulator.config.count; j += 1) {
+          let value = 0;
+          if (i !== j) {
+            if (simulator.config.topology === "all") {
+              value = 1;
+            } else {
+              const isNeighbor =
+                j === (i - 1 + simulator.config.count) % simulator.config.count ||
+                j === (i + 1) % simulator.config.count;
+              value = isNeighbor ? 1 : 0;
+            }
+          }
+          networkCtx.fillStyle = value ? "rgba(196, 90, 61, 0.75)" : "rgba(23, 32, 39, 0.06)";
+          networkCtx.fillRect(heatX + j * cellW, heatY + i * cellH, cellW - 1, cellH - 1);
+        }
+      }
+
+      networkCtx.fillStyle = "#172027";
+      networkCtx.font = "13px IBM Plex Mono, monospace";
+      networkCtx.fillText("Adjacency", heatX, heatY - 10);
+      networkCtx.fillText("Graph", 26, 28);
+    }
+
+    function drawSweep() {
+      const { width, height } = elements.sweepCanvas;
+      sweepCtx.clearRect(0, 0, width, height);
+
+      const pad = { top: 22, right: 20, bottom: 36, left: 48 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      sweepCtx.strokeStyle = "rgba(23, 32, 39, 0.1)";
+      sweepCtx.lineWidth = 1;
+      for (let i = 0; i <= 5; i += 1) {
+        const y = pad.top + (plotH * i) / 5;
+        sweepCtx.beginPath();
+        sweepCtx.moveTo(pad.left, y);
+        sweepCtx.lineTo(width - pad.right, y);
+        sweepCtx.stroke();
+      }
+
+      if (sweepResults.length === 0) {
+        sweepCtx.fillStyle = "rgba(23, 32, 39, 0.55)";
+        sweepCtx.font = "14px IBM Plex Mono, monospace";
+        sweepCtx.fillText("Run sweep to sample final coherence over coupling values.", pad.left, height / 2);
+        return;
+      }
+
+      sweepCtx.strokeStyle = "#c45a3d";
+      sweepCtx.lineWidth = 2.5;
+      sweepResults.forEach((point, index) => {
+        const x = pad.left + (point.coupling / 2.5) * plotW;
+        const y = pad.top + (1 - point.coherence) * plotH;
+        if (index === 0) {
+          sweepCtx.beginPath();
+          sweepCtx.moveTo(x, y);
+        } else {
+          sweepCtx.lineTo(x, y);
+        }
+      });
+      sweepCtx.stroke();
+
+      sweepCtx.fillStyle = "#275d63";
+      sweepResults.forEach((point) => {
+        const x = pad.left + (point.coupling / 2.5) * plotW;
+        const y = pad.top + (1 - point.coherence) * plotH;
+        sweepCtx.beginPath();
+        sweepCtx.arc(x, y, 3.5, 0, TAU);
+        sweepCtx.fill();
+      });
+
+      sweepCtx.fillStyle = "#172027";
+      sweepCtx.font = "12px IBM Plex Mono, monospace";
+      sweepCtx.fillText("1.0", 16, pad.top + 4);
+      sweepCtx.fillText("0.0", 16, pad.top + plotH + 4);
+      sweepCtx.fillText("0.0", pad.left, height - 12);
+      sweepCtx.fillText("2.5", width - pad.right - 20, height - 12);
+    }
+
+    function drawSweep2d() {
+      const { width, height } = elements.sweep2dCanvas;
+      sweep2dCtx.clearRect(0, 0, width, height);
+
+      const pad = { top: 24, right: 70, bottom: 42, left: 52 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const couplings = 13;
+      const spreads = 11;
+
+      if (sweep2dResults.length === 0) {
+        sweep2dCtx.fillStyle = "rgba(23, 32, 39, 0.55)";
+        sweep2dCtx.font = "14px IBM Plex Mono, monospace";
+        sweep2dCtx.fillText("Run 2D sweep to map coherence over coupling and spread.", pad.left, height / 2);
+        return;
+      }
+
+      const cellW = plotW / couplings;
+      const cellH = plotH / spreads;
+      for (let row = 0; row < spreads; row += 1) {
+        for (let col = 0; col < couplings; col += 1) {
+          const value = sweep2dResults[row][col];
+          const hue = 25 + 150 * value;
+          const light = 92 - 46 * value;
+          sweep2dCtx.fillStyle = `hsl(${hue} 68% ${light}%)`;
+          sweep2dCtx.fillRect(pad.left + col * cellW, pad.top + row * cellH, cellW, cellH);
+        }
+      }
+
+      sweep2dCtx.strokeStyle = "rgba(23, 32, 39, 0.18)";
+      sweep2dCtx.strokeRect(pad.left, pad.top, plotW, plotH);
+      sweep2dCtx.fillStyle = "#172027";
+      sweep2dCtx.font = "12px IBM Plex Mono, monospace";
+      sweep2dCtx.fillText("spread 1.50", 6, pad.top + 6);
+      sweep2dCtx.fillText("spread 0.05", 6, pad.top + plotH);
+      sweep2dCtx.fillText("k 0.0", pad.left, height - 14);
+      sweep2dCtx.fillText("k 2.5", pad.left + plotW - 28, height - 14);
+
+      const legendX = width - 42;
+      for (let i = 0; i < 100; i += 1) {
+        const value = i / 99;
+        const hue = 25 + 150 * value;
+        const light = 92 - 46 * value;
+        sweep2dCtx.fillStyle = `hsl(${hue} 68% ${light}%)`;
+        sweep2dCtx.fillRect(legendX, pad.top + (1 - value) * plotH, 16, plotH / 100 + 1);
+      }
+      sweep2dCtx.fillStyle = "#172027";
+      sweep2dCtx.fillText("1.0", legendX - 2, pad.top - 6);
+      sweep2dCtx.fillText("0.0", legendX - 2, pad.top + plotH + 14);
+    }
+
+    function render() {
+      const summary = simulator.orderParameter();
+      elements.coherenceStat.textContent = summary.coherence.toFixed(3);
+      elements.meanPhaseStat.textContent = summary.meanPhase.toFixed(2);
+      elements.timeStat.textContent = simulator.time.toFixed(2);
+      elements.phaseMeta.textContent = `${simulator.config.topology} topology | ${simulator.config.count} oscillators`;
+      elements.historyMeta.textContent = `${simulator.history.length} stored samples | ${simulator.config.integrator.toUpperCase()}`;
+      elements.networkMeta.textContent = `${elements.preset.value} regime | coupling ${simulator.config.coupling.toFixed(2)}`;
+      drawPhaseCircle();
+      drawHistory();
+      drawNetwork();
+      drawSweep();
+      drawSweep2d();
+    }
+
+    function animate(now) {
+      const elapsed = (now - lastFrame) / 1000;
+      lastFrame = now;
+      if (playing) {
+        const steps = Math.max(1, Math.floor((elapsed * 60 * simulator.config.speed)));
+        for (let i = 0; i < steps; i += 1) {
+          simulator.step();
+        }
+      }
+      render();
+      requestAnimationFrame(animate);
+    }
+
+    [elements.count, elements.coupling, elements.spread, elements.dt, elements.speed].forEach((input) => {
+      input.addEventListener("input", () => applyControls());
+    });
+
+    [elements.topology, elements.integrator, elements.preset].forEach((input) => {
+      input.addEventListener("change", () => applyControls());
+    });
+
+    elements.preset.addEventListener("change", () => {
+      if (elements.preset.value === "custom") {
+        return;
+      }
+      applyPreset(elements.preset.value);
+    });
+
+    elements.playPause.addEventListener("click", () => {
+      playing = !playing;
+      elements.playPause.textContent = playing ? "Pause" : "Play";
+    });
+
+    elements.reset.addEventListener("click", () => {
+      applyControls({ hardReset: true });
+    });
+
+    elements.randomize.addEventListener("click", () => {
+      simulator.reset(Math.floor(Math.random() * 1_000_000));
+      render();
+    });
+
+    elements.seeded.addEventListener("click", () => {
+      simulator.reset(7);
+      render();
+    });
+
+    elements.presetLocked.addEventListener("click", () => applyPreset("locked"));
+    elements.presetTransition.addEventListener("click", () => applyPreset("transition"));
+    elements.presetDrifting.addEventListener("click", () => applyPreset("drifting"));
+    elements.exportSnapshot.addEventListener("click", exportSnapshot);
+    elements.importSnapshot.addEventListener("click", importSnapshot);
+    elements.runSweep.addEventListener("click", runSweep);
+    elements.exportSweepCsv.addEventListener("click", exportSweepCsv);
+    elements.runSweep2d.addEventListener("click", runSweep2d);
+    elements.useBestCoupling.addEventListener("click", () => {
+      if (sweepResults.length === 0) {
+        elements.sweepMeta.textContent = "run a sweep before applying the best coupling";
+        return;
+      }
+      const best = sweepResults.reduce((top, item) => (item.coherence > top.coherence ? item : top), sweepResults[0]);
+      elements.coupling.value = best.coupling.toFixed(2);
+      applyControls();
+      exportSnapshot();
+    });
+
+    syncLabels();
+    exportSnapshot();
+    render();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

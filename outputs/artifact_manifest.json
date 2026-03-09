@@ -1,0 +1,126 @@
+{
+  "generated_utc": "2026-03-09T12:47:53.018186+00:00",
+  "artifact_count": 15,
+  "artifacts": [
+    {
+      "name": "kan_demo_test.pt",
+      "path": "outputs/kan_demo_test.pt",
+      "type": "checkpoint",
+      "group": "KAN demo artifacts",
+      "size_bytes": 4769,
+      "modified_utc": "2026-03-09T12:43:38.908871+00:00"
+    },
+    {
+      "name": "kan_fit_ckpt_test.png",
+      "path": "outputs/kan_fit_ckpt_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 107495,
+      "modified_utc": "2026-03-09T12:43:39.597880+00:00"
+    },
+    {
+      "name": "kan_fit_reload_test.png",
+      "path": "outputs/kan_fit_reload_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 107495,
+      "modified_utc": "2026-03-09T12:44:04.040198+00:00"
+    },
+    {
+      "name": "kan_fit_test.png",
+      "path": "outputs/kan_fit_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 123144,
+      "modified_utc": "2026-03-09T12:40:39.826536+00:00"
+    },
+    {
+      "name": "kan_splines_ckpt_test.png",
+      "path": "outputs/kan_splines_ckpt_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 230983,
+      "modified_utc": "2026-03-09T12:43:40.686895+00:00"
+    },
+    {
+      "name": "kan_splines_reload_test.png",
+      "path": "outputs/kan_splines_reload_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 230983,
+      "modified_utc": "2026-03-09T12:44:05.009211+00:00"
+    },
+    {
+      "name": "kan_splines_test.png",
+      "path": "outputs/kan_splines_test.png",
+      "type": "image",
+      "group": "KAN demo artifacts",
+      "size_bytes": 230034,
+      "modified_utc": "2026-03-09T12:40:41.065553+00:00"
+    },
+    {
+      "name": "kuramoto.gif",
+      "path": "outputs/kuramoto.gif",
+      "type": "animation",
+      "group": "Kuramoto simulator artifacts",
+      "size_bytes": 124381,
+      "modified_utc": "2026-03-09T12:05:52.016337+00:00"
+    },
+    {
+      "name": "kuramoto.png",
+      "path": "outputs/kuramoto.png",
+      "type": "image",
+      "group": "Kuramoto simulator artifacts",
+      "size_bytes": 101795,
+      "modified_utc": "2026-03-09T12:05:49.540303+00:00"
+    },
+    {
+      "name": "kuramoto_kan_fit_ckpt_test.png",
+      "path": "outputs/kuramoto_kan_fit_ckpt_test.png",
+      "type": "image",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 77308,
+      "modified_utc": "2026-03-09T12:43:44.377943+00:00"
+    },
+    {
+      "name": "kuramoto_kan_fit_reload_test.png",
+      "path": "outputs/kuramoto_kan_fit_reload_test.png",
+      "type": "image",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 77308,
+      "modified_utc": "2026-03-09T12:44:07.951249+00:00"
+    },
+    {
+      "name": "kuramoto_kan_fit_test.png",
+      "path": "outputs/kuramoto_kan_fit_test.png",
+      "type": "image",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 91414,
+      "modified_utc": "2026-03-09T12:40:44.750601+00:00"
+    },
+    {
+      "name": "kuramoto_kan_map_reload_test.png",
+      "path": "outputs/kuramoto_kan_map_reload_test.png",
+      "type": "image",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 67511,
+      "modified_utc": "2026-03-09T12:44:08.714259+00:00"
+    },
+    {
+      "name": "kuramoto_kan_map_test.png",
+      "path": "outputs/kuramoto_kan_map_test.png",
+      "type": "image",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 67511,
+      "modified_utc": "2026-03-09T12:43:44.975950+00:00"
+    },
+    {
+      "name": "kuramoto_kan_test.pt",
+      "path": "outputs/kuramoto_kan_test.pt",
+      "type": "checkpoint",
+      "group": "KAN trained on Kuramoto data",
+      "size_bytes": 8281,
+      "modified_utc": "2026-03-09T12:43:43.156927+00:00"
+    }
+  ]
+}

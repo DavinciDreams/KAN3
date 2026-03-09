@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuramoto Token KAN Lab</title>
+  <style>
+    :root {
+      --bg: #f4eee3;
+      --panel: rgba(255, 251, 244, 0.9);
+      --line: rgba(20, 30, 38, 0.12);
+      --ink: #162028;
+      --muted: #61707a;
+      --accent: #bc5638;
+      --accent2: #235b63;
+      --mono: "IBM Plex Mono", Consolas, monospace;
+      --sans: "Space Grotesk", "Segoe UI", sans-serif;
+      --shadow: 0 24px 60px rgba(41, 33, 21, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(188, 86, 56, 0.16), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(35, 91, 99, 0.14), transparent 28%),
+        linear-gradient(135deg, #efe3d2 0%, #f8f5ee 54%, #ece7df 100%);
+    }
+
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .hero {
+      padding: 28px 30px;
+      display: grid;
+      gap: 10px;
+    }
+
+    h1, h2 { margin: 0; letter-spacing: -0.03em; }
+    h1 { font-size: clamp(2rem, 4vw, 4rem); line-height: 0.95; }
+    .sub { color: var(--muted); max-width: 56rem; line-height: 1.6; }
+
+    .main {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .controls {
+      padding: 22px;
+      position: sticky;
+      top: 22px;
+    }
+
+    .group {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .group:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .eyebrow {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 0.93rem;
+    }
+
+    .value {
+      color: var(--accent2);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+
+    input[type="range"], select { width: 100%; }
+    input[type="range"] { accent-color: var(--accent); }
+    select {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.76);
+      font: inherit;
+      color: var(--ink);
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .primary { background: var(--ink); color: #fff; }
+    .secondary {
+      background: rgba(255,255,255,0.8);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 18px;
+    }
+
+    .stat {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.76);
+      border: 1px solid var(--line);
+    }
+
+    .stat span {
+      display: block;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .stat strong {
+      font-size: 1.8rem;
+      line-height: 1;
+    }
+
+    .stack {
+      display: grid;
+      gap: 20px;
+    }
+
+    .card { padding: 18px; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .meta {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.52));
+    }
+
+    .note {
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.92rem;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .main { grid-template-columns: 1fr; }
+      .controls { position: static; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .shell { padding: 18px; }
+      .stats, .button-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel hero">
+      <h1>Kuramoto Token KAN Lab</h1>
+      <div class="sub">
+        Generate oscillator-state tokens from a Kuramoto system, flatten them into a fixed token sequence,
+        and train a browser-side additive KAN to predict future synchronization coherence.
+      </div>
+    </section>
+
+    <section class="panel stats">
+      <div class="stat"><span>Samples</span><strong id="samplesStat">0</strong></div>
+      <div class="stat"><span>Train Loss</span><strong id="trainLossStat">-</strong></div>
+      <div class="stat"><span>Val Loss</span><strong id="valLossStat">-</strong></div>
+      <div class="stat"><span>Pred Corr</span><strong id="corrStat">-</strong></div>
+    </section>
+
+    <section class="main">
+      <aside class="panel controls">
+        <div class="group">
+          <div class="eyebrow">Kuramoto Tokens</div>
+          <label for="oscillators">Oscillators <span class="value" id="oscillatorsValue">12</span></label>
+          <input id="oscillators" type="range" min="4" max="20" step="1" value="12">
+
+          <label for="samples">Dataset Size <span class="value" id="samplesValue">120</span></label>
+          <input id="samples" type="range" min="40" max="220" step="10" value="120">
+
+          <label for="coupling">Coupling <span class="value" id="couplingValue">0.80</span></label>
+          <input id="coupling" type="range" min="0.05" max="2.20" step="0.01" value="0.80">
+
+          <label for="spread">Frequency Spread <span class="value" id="spreadValue">0.40</span></label>
+          <input id="spread" type="range" min="0.08" max="1.20" step="0.01" value="0.40">
+
+          <label for="topology">Topology</label>
+          <select id="topology">
+            <option value="all">All-to-all</option>
+            <option value="ring">Ring</option>
+          </select>
+        </div>
+
+        <div class="group">
+          <div class="eyebrow">KAN</div>
+          <label for="knots">Spline Knots <span class="value" id="knotsValue">9</span></label>
+          <input id="knots" type="range" min="5" max="17" step="2" value="9">
+
+          <label for="epochs">Epochs <span class="value" id="epochsValue">120</span></label>
+          <input id="epochs" type="range" min="20" max="300" step="10" value="120">
+
+          <label for="lr">Learning Rate <span class="value" id="lrValue">0.040</span></label>
+          <input id="lr" type="range" min="0.005" max="0.120" step="0.005" value="0.040">
+        </div>
+
+        <div class="button-row">
+          <button class="primary" id="generate">Generate Tokens</button>
+          <button class="primary" id="train">Train KAN</button>
+          <button class="secondary" id="nextSample">Next Sample</button>
+          <button class="secondary" id="reset">Reset Model</button>
+        </div>
+
+        <div class="note">
+          Each sample uses one oscillator state as a token sequence:
+          <code>[cos(theta), sin(theta), normalized frequency]</code> for every oscillator,
+          plus coupling and topology flags. The target is the coherence after a short future rollout.
+        </div>
+      </aside>
+
+      <div class="stack">
+        <section class="panel card">
+          <div class="head">
+            <h2>Token Heatmap</h2>
+            <div class="meta" id="tokenMeta">current sample tokens</div>
+          </div>
+          <canvas id="tokenCanvas" width="900" height="280"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Training Curve</h2>
+            <div class="meta" id="lossMeta">loss by epoch</div>
+          </div>
+          <canvas id="lossCanvas" width="900" height="260"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Prediction Scatter</h2>
+            <div class="meta" id="scatterMeta">validation set</div>
+          </div>
+          <canvas id="scatterCanvas" width="900" height="280"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Learned Token Responses</h2>
+            <div class="meta" id="responseMeta">first few token dimensions</div>
+          </div>
+          <canvas id="responseCanvas" width="900" height="320"></canvas>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TAU = Math.PI * 2;
+
+    function mulberry32(seed) {
+      let state = seed >>> 0;
+      return function () {
+        state |= 0;
+        state = (state + 0x6D2B79F5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gaussian(rng, mean = 0, stddev = 1) {
+      let u = 0;
+      let v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return mean + stddev * Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+    }
+
+    function coherence(phases) {
+      let real = 0;
+      let imag = 0;
+      for (const phase of phases) {
+        real += Math.cos(phase);
+        imag += Math.sin(phase);
+      }
+      real /= phases.length;
+      imag /= phases.length;
+      return Math.hypot(real, imag);
+    }
+
+    function kuramotoStep(phases, freqs, coupling, topology, dt) {
+      const next = new Array(phases.length);
+      for (let i = 0; i < phases.length; i += 1) {
+        let interaction = 0;
+        if (topology === "ring") {
+          const left = (i - 1 + phases.length) % phases.length;
+          const right = (i + 1) % phases.length;
+          interaction += Math.sin(phases[left] - phases[i]) + Math.sin(phases[right] - phases[i]);
+        } else {
+          for (let j = 0; j < phases.length; j += 1) {
+            if (i !== j) interaction += Math.sin(phases[j] - phases[i]);
+          }
+        }
+        next[i] = ((phases[i] + dt * (freqs[i] + coupling * interaction)) % TAU + TAU) % TAU;
+      }
+      return next;
+    }
+
+    function triangularBasis(value, knots) {
+      const out = new Array(knots).fill(0);
+      const scaled = ((value + 1) / 2) * (knots - 1);
+      const left = Math.max(0, Math.min(knots - 2, Math.floor(scaled)));
+      const frac = scaled - left;
+      out[left] = 1 - frac;
+      out[left + 1] = frac;
+      return out;
+    }
+
+    class AdditiveKAN {
+      constructor(inputDim, knots) {
+        this.inputDim = inputDim;
+        this.knots = knots;
+        this.reset();
+      }
+
+      reset() {
+        this.bias = 0;
+        this.weights = Array.from({ length: this.inputDim }, () =>
+          Array.from({ length: this.knots }, () => (Math.random() - 0.5) * 0.04)
+        );
+      }
+
+      predictOne(features) {
+        let sum = this.bias;
+        for (let i = 0; i < this.inputDim; i += 1) {
+          const basis = triangularBasis(features[i], this.knots);
+          for (let k = 0; k < this.knots; k += 1) {
+            sum += this.weights[i][k] * basis[k];
+          }
+        }
+        return Math.max(0, Math.min(1, sum));
+      }
+
+      train(dataset, epochs, lr) {
+        const split = Math.max(1, Math.floor(dataset.length * 0.8));
+        const train = dataset.slice(0, split);
+        const valid = dataset.slice(split);
+        const history = [];
+
+        for (let epoch = 0; epoch < epochs; epoch += 1) {
+          const grad = Array.from({ length: this.inputDim }, () => new Array(this.knots).fill(0));
+          let biasGrad = 0;
+          let trainLoss = 0;
+
+          for (const sample of train) {
+            const raw = this.predictOne(sample.features);
+            const error = raw - sample.target;
+            trainLoss += error * error;
+            biasGrad += 2 * error;
+            for (let i = 0; i < this.inputDim; i += 1) {
+              const basis = triangularBasis(sample.features[i], this.knots);
+              for (let k = 0; k < this.knots; k += 1) {
+                grad[i][k] += 2 * error * basis[k];
+              }
+            }
+          }
+
+          const scale = 1 / train.length;
+          this.bias -= lr * biasGrad * scale;
+          for (let i = 0; i < this.inputDim; i += 1) {
+            for (let k = 0; k < this.knots; k += 1) {
+              const smoothLeft = k > 0 ? this.weights[i][k] - this.weights[i][k - 1] : 0;
+              const smoothRight = k < this.knots - 1 ? this.weights[i][k] - this.weights[i][k + 1] : 0;
+              this.weights[i][k] -= lr * (grad[i][k] * scale + 0.002 * (smoothLeft + smoothRight));
+            }
+          }
+
+          let valLoss = 0;
+          for (const sample of valid) {
+            const error = this.predictOne(sample.features) - sample.target;
+            valLoss += error * error;
+          }
+          history.push({
+            trainLoss: trainLoss / train.length,
+            valLoss: valid.length ? valLoss / valid.length : trainLoss / train.length
+          });
+        }
+
+        return {
+          history,
+          train,
+          valid
+        };
+      }
+    }
+
+    const elements = {
+      oscillators: document.getElementById("oscillators"),
+      samples: document.getElementById("samples"),
+      coupling: document.getElementById("coupling"),
+      spread: document.getElementById("spread"),
+      topology: document.getElementById("topology"),
+      knots: document.getElementById("knots"),
+      epochs: document.getElementById("epochs"),
+      lr: document.getElementById("lr"),
+      generate: document.getElementById("generate"),
+      train: document.getElementById("train"),
+      nextSample: document.getElementById("nextSample"),
+      reset: document.getElementById("reset"),
+      oscillatorsValue: document.getElementById("oscillatorsValue"),
+      samplesValue: document.getElementById("samplesValue"),
+      couplingValue: document.getElementById("couplingValue"),
+      spreadValue: document.getElementById("spreadValue"),
+      knotsValue: document.getElementById("knotsValue"),
+      epochsValue: document.getElementById("epochsValue"),
+      lrValue: document.getElementById("lrValue"),
+      samplesStat: document.getElementById("samplesStat"),
+      trainLossStat: document.getElementById("trainLossStat"),
+      valLossStat: document.getElementById("valLossStat"),
+      corrStat: document.getElementById("corrStat"),
+      tokenMeta: document.getElementById("tokenMeta"),
+      lossMeta: document.getElementById("lossMeta"),
+      scatterMeta: document.getElementById("scatterMeta"),
+      responseMeta: document.getElementById("responseMeta")
+    };
+
+    const tokenCtx = document.getElementById("tokenCanvas").getContext("2d");
+    const lossCtx = document.getElementById("lossCanvas").getContext("2d");
+    const scatterCtx = document.getElementById("scatterCanvas").getContext("2d");
+    const responseCtx = document.getElementById("responseCanvas").getContext("2d");
+
+    let dataset = [];
+    let currentSampleIndex = 0;
+    let model = null;
+    let trainingHistory = [];
+    let validationPredictions = [];
+
+    function syncLabels() {
+      elements.oscillatorsValue.textContent = elements.oscillators.value;
+      elements.samplesValue.textContent = elements.samples.value;
+      elements.couplingValue.textContent = Number(elements.coupling.value).toFixed(2);
+      elements.spreadValue.textContent = Number(elements.spread.value).toFixed(2);
+      elements.knotsValue.textContent = elements.knots.value;
+      elements.epochsValue.textContent = elements.epochs.value;
+      elements.lrValue.textContent = Number(elements.lr.value).toFixed(3);
+    }
+
+    function buildDataset() {
+      const oscillatorCount = Number(elements.oscillators.value);
+      const sampleCount = Number(elements.samples.value);
+      const coupling = Number(elements.coupling.value);
+      const spread = Number(elements.spread.value);
+      const topology = elements.topology.value;
+      const rng = mulberry32(42);
+      dataset = [];
+
+      for (let sample = 0; sample < sampleCount; sample += 1) {
+        const freqs = Array.from({ length: oscillatorCount }, () => gaussian(rng, 0, spread));
+        let phases = Array.from({ length: oscillatorCount }, () => rng() * TAU);
+        const tokenRows = [];
+        const features = [];
+
+        for (let i = 0; i < oscillatorCount; i += 1) {
+          const cosVal = Math.cos(phases[i]);
+          const sinVal = Math.sin(phases[i]);
+          const freqVal = Math.max(-1, Math.min(1, freqs[i] / Math.max(0.1, spread * 2.5)));
+          tokenRows.push([cosVal, sinVal, freqVal]);
+          features.push(cosVal, sinVal, freqVal);
+        }
+
+        features.push((coupling - 1.125) / 1.125);
+        features.push(topology === "ring" ? 1 : -1);
+
+        for (let step = 0; step < 18; step += 1) {
+          phases = kuramotoStep(phases, freqs, coupling, topology, 0.04);
+        }
+
+        dataset.push({
+          features,
+          target: coherence(phases),
+          tokens: tokenRows,
+          topology,
+          coupling
+        });
+      }
+
+      currentSampleIndex = 0;
+      const inputDim = dataset[0].features.length;
+      model = new AdditiveKAN(inputDim, Number(elements.knots.value));
+      trainingHistory = [];
+      validationPredictions = [];
+      updateStats();
+      renderAll();
+    }
+
+    function correlation(points) {
+      if (!points.length) return 0;
+      let meanX = 0, meanY = 0;
+      for (const p of points) { meanX += p.truth; meanY += p.pred; }
+      meanX /= points.length;
+      meanY /= points.length;
+      let num = 0, denX = 0, denY = 0;
+      for (const p of points) {
+        const dx = p.truth - meanX;
+        const dy = p.pred - meanY;
+        num += dx * dy;
+        denX += dx * dx;
+        denY += dy * dy;
+      }
+      return denX && denY ? num / Math.sqrt(denX * denY) : 0;
+    }
+
+    function trainModel() {
+      if (!dataset.length) buildDataset();
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      const result = model.train(
+        dataset,
+        Number(elements.epochs.value),
+        Number(elements.lr.value)
+      );
+      trainingHistory = result.history;
+      validationPredictions = result.valid.map((sample) => ({
+        truth: sample.target,
+        pred: model.predictOne(sample.features)
+      }));
+      updateStats();
+      renderAll();
+    }
+
+    function updateStats() {
+      elements.samplesStat.textContent = String(dataset.length);
+      if (trainingHistory.length) {
+        const last = trainingHistory[trainingHistory.length - 1];
+        elements.trainLossStat.textContent = last.trainLoss.toFixed(4);
+        elements.valLossStat.textContent = last.valLoss.toFixed(4);
+        elements.corrStat.textContent = correlation(validationPredictions).toFixed(3);
+      } else {
+        elements.trainLossStat.textContent = "-";
+        elements.valLossStat.textContent = "-";
+        elements.corrStat.textContent = "-";
+      }
+    }
+
+    function drawTokenHeatmap() {
+      const canvas = tokenCtx.canvas;
+      tokenCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!dataset.length) return;
+      const sample = dataset[currentSampleIndex];
+      const rows = sample.tokens.length;
+      const cols = 3;
+      const pad = 30;
+      const cellW = (canvas.width - pad * 2) / cols;
+      const cellH = (canvas.height - pad * 2) / rows;
+
+      sample.tokens.forEach((row, r) => {
+        row.forEach((value, c) => {
+          const hue = value >= 0 ? 185 : 18;
+          const sat = 55 + Math.abs(value) * 20;
+          const light = 92 - Math.abs(value) * 42;
+          tokenCtx.fillStyle = `hsl(${hue} ${sat}% ${light}%)`;
+          tokenCtx.fillRect(pad + c * cellW, pad + r * cellH, cellW - 2, cellH - 2);
+        });
+      });
+
+      tokenCtx.fillStyle = "#162028";
+      tokenCtx.font = "12px IBM Plex Mono, monospace";
+      ["cos", "sin", "freq"].forEach((name, i) => {
+        tokenCtx.fillText(name, pad + i * cellW + 6, 18);
+      });
+      elements.tokenMeta.textContent =
+        `sample ${currentSampleIndex + 1}/${dataset.length} | target coherence ${sample.target.toFixed(3)}`;
+    }
+
+    function drawLossCurve() {
+      const canvas = lossCtx.canvas;
+      lossCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const pad = { top: 18, right: 18, bottom: 30, left: 48 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+
+      if (!trainingHistory.length) {
+        lossCtx.fillStyle = "rgba(22, 32, 40, 0.55)";
+        lossCtx.font = "14px IBM Plex Mono, monospace";
+        lossCtx.fillText("Train the KAN to see the loss curve.", pad.left, canvas.height / 2);
+        return;
+      }
+
+      const maxLoss = Math.max(...trainingHistory.map((d) => Math.max(d.trainLoss, d.valLoss)));
+      for (let i = 0; i <= 4; i += 1) {
+        const y = pad.top + (plotH * i) / 4;
+        lossCtx.strokeStyle = "rgba(22, 32, 40, 0.1)";
+        lossCtx.beginPath();
+        lossCtx.moveTo(pad.left, y);
+        lossCtx.lineTo(canvas.width - pad.right, y);
+        lossCtx.stroke();
+      }
+
+      const drawLine = (key, color) => {
+        lossCtx.strokeStyle = color;
+        lossCtx.lineWidth = 2.2;
+        trainingHistory.forEach((point, idx) => {
+          const x = pad.left + (idx / Math.max(1, trainingHistory.length - 1)) * plotW;
+          const y = pad.top + (point[key] / maxLoss) * plotH;
+          if (idx === 0) {
+            lossCtx.beginPath();
+            lossCtx.moveTo(x, y);
+          } else {
+            lossCtx.lineTo(x, y);
+          }
+        });
+        lossCtx.stroke();
+      };
+
+      drawLine("trainLoss", "#235b63");
+      drawLine("valLoss", "#bc5638");
+      elements.lossMeta.textContent = `${trainingHistory.length} epochs`;
+    }
+
+    function drawScatter() {
+      const canvas = scatterCtx.canvas;
+      scatterCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const pad = { top: 18, right: 18, bottom: 34, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+
+      scatterCtx.strokeStyle = "rgba(22, 32, 40, 0.14)";
+      scatterCtx.beginPath();
+      scatterCtx.moveTo(pad.left, pad.top + plotH);
+      scatterCtx.lineTo(pad.left + plotW, pad.top);
+      scatterCtx.stroke();
+
+      validationPredictions.forEach((point) => {
+        const x = pad.left + point.truth * plotW;
+        const y = pad.top + (1 - point.pred) * plotH;
+        scatterCtx.fillStyle = "#235b63";
+        scatterCtx.beginPath();
+        scatterCtx.arc(x, y, 4, 0, TAU);
+        scatterCtx.fill();
+      });
+
+      scatterCtx.fillStyle = "#162028";
+      scatterCtx.font = "12px IBM Plex Mono, monospace";
+      scatterCtx.fillText("actual", canvas.width / 2 - 18, canvas.height - 8);
+      scatterCtx.save();
+      scatterCtx.translate(14, canvas.height / 2 + 20);
+      scatterCtx.rotate(-Math.PI / 2);
+      scatterCtx.fillText("predicted", 0, 0);
+      scatterCtx.restore();
+      elements.scatterMeta.textContent = `${validationPredictions.length} validation points`;
+    }
+
+    function drawResponses() {
+      const canvas = responseCtx.canvas;
+      responseCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!model) return;
+      const showDims = Math.min(6, model.inputDim);
+      const cols = 3;
+      const rows = Math.ceil(showDims / cols);
+      const margin = 20;
+      const cardW = (canvas.width - margin * (cols + 1)) / cols;
+      const cardH = (canvas.height - margin * (rows + 1)) / rows;
+
+      for (let dim = 0; dim < showDims; dim += 1) {
+        const col = dim % cols;
+        const row = Math.floor(dim / cols);
+        const x0 = margin + col * (cardW + margin);
+        const y0 = margin + row * (cardH + margin);
+        responseCtx.strokeStyle = "rgba(22, 32, 40, 0.14)";
+        responseCtx.strokeRect(x0, y0, cardW, cardH);
+
+        responseCtx.strokeStyle = dim % 2 ? "#bc5638" : "#235b63";
+        responseCtx.lineWidth = 2;
+        for (let i = 0; i < 80; i += 1) {
+          const x = -1 + (2 * i) / 79;
+          const basis = triangularBasis(x, model.knots);
+          let y = 0;
+          for (let k = 0; k < model.knots; k += 1) y += model.weights[dim][k] * basis[k];
+          const px = x0 + (i / 79) * cardW;
+          const py = y0 + cardH * (0.5 - y * 2.2);
+          if (i === 0) {
+            responseCtx.beginPath();
+            responseCtx.moveTo(px, py);
+          } else {
+            responseCtx.lineTo(px, py);
+          }
+        }
+        responseCtx.stroke();
+        responseCtx.fillStyle = "#162028";
+        responseCtx.font = "11px IBM Plex Mono, monospace";
+        responseCtx.fillText(`token dim ${dim}`, x0 + 8, y0 + 14);
+      }
+      elements.responseMeta.textContent = `showing ${showDims} learned token response functions`;
+    }
+
+    function renderAll() {
+      drawTokenHeatmap();
+      drawLossCurve();
+      drawScatter();
+      drawResponses();
+    }
+
+    [elements.oscillators, elements.samples, elements.coupling, elements.spread, elements.knots, elements.epochs, elements.lr]
+      .forEach((input) => input.addEventListener("input", syncLabels));
+    elements.topology.addEventListener("change", syncLabels);
+    elements.generate.addEventListener("click", buildDataset);
+    elements.train.addEventListener("click", trainModel);
+    elements.nextSample.addEventListener("click", () => {
+      if (!dataset.length) return;
+      currentSampleIndex = (currentSampleIndex + 1) % dataset.length;
+      renderAll();
+    });
+    elements.reset.addEventListener("click", () => {
+      if (!dataset.length) buildDataset();
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      trainingHistory = [];
+      validationPredictions = [];
+      updateStats();
+      renderAll();
+    });
+
+    syncLabels();
+    buildDataset();
+  </script>
+</body>
+</html>

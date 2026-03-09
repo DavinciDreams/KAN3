@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KAN Artifact Viewer</title>
+  <style>
+    :root {
+      --bg: #f2efe8;
+      --panel: rgba(255, 253, 248, 0.92);
+      --line: rgba(21, 30, 38, 0.12);
+      --ink: #182028;
+      --muted: #64707a;
+      --accent: #b65339;
+      --accent2: #245861;
+      --mono: "IBM Plex Mono", Consolas, monospace;
+      --sans: "Space Grotesk", "Segoe UI", sans-serif;
+      --shadow: 0 20px 50px rgba(50, 42, 30, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(182, 83, 57, 0.16), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(36, 88, 97, 0.14), transparent 28%),
+        linear-gradient(135deg, #eee5d8 0%, #f7f4ed 55%, #ebe6dc 100%);
+    }
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+    .hero, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+    .hero {
+      padding: 28px 30px;
+      display: grid;
+      gap: 10px;
+    }
+    h1, h2 {
+      margin: 0;
+      letter-spacing: -0.03em;
+    }
+    h1 { font-size: clamp(2rem, 4vw, 4rem); }
+    .sub { color: var(--muted); max-width: 52rem; line-height: 1.6; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-family: var(--mono);
+      border: 1px solid var(--line);
+      color: var(--accent2);
+      background: rgba(255,255,255,0.7);
+    }
+    .path, .small {
+      font-family: var(--mono);
+      color: var(--muted);
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+    img {
+      width: 100%;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: white;
+      display: block;
+    }
+    .button {
+      display: inline-block;
+      text-decoration: none;
+      color: white;
+      background: var(--ink);
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+    }
+    .checkpoint {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px dashed var(--line);
+      background: rgba(255,255,255,0.58);
+    }
+    .empty {
+      padding: 26px;
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 720px) {
+      .shell { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <h1>KAN Artifact Viewer</h1>
+      <div class="sub">
+        Inspect saved plots, GIFs, and checkpoint files from the KAN and Kuramoto experiments.
+        The page reads a generated manifest from <code>outputs/artifact_manifest.json</code>.
+      </div>
+      <div class="meta">
+        <span id="generatedAt">manifest: loading</span>
+        <span id="artifactCount">artifacts: -</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="content" class="grid"></div>
+    </section>
+  </div>
+
+  <script>
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderCard(item) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const title = document.createElement("h2");
+      title.textContent = item.name;
+      card.appendChild(title);
+
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = `${item.type} | ${item.group}`;
+      card.appendChild(tag);
+
+      if (item.type === "image" || item.type === "animation") {
+        const img = document.createElement("img");
+        img.src = item.path;
+        img.alt = item.name;
+        card.appendChild(img);
+      } else if (item.type === "checkpoint") {
+        const box = document.createElement("div");
+        box.className = "checkpoint";
+        box.textContent = "PyTorch checkpoint file";
+        card.appendChild(box);
+      }
+
+      const small = document.createElement("div");
+      small.className = "small";
+      small.textContent = `size: ${formatBytes(item.size_bytes)} | modified: ${item.modified_utc}`;
+      card.appendChild(small);
+
+      const path = document.createElement("div");
+      path.className = "path";
+      path.textContent = item.path;
+      card.appendChild(path);
+
+      const link = document.createElement("a");
+      link.className = "button";
+      link.href = item.path;
+      link.textContent = item.type === "checkpoint" ? "Download" : "Open Full";
+      card.appendChild(link);
+
+      return card;
+    }
+
+    async function main() {
+      const content = document.getElementById("content");
+      try {
+        const response = await fetch("outputs/artifact_manifest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const manifest = await response.json();
+
+        document.getElementById("generatedAt").textContent = `manifest: ${manifest.generated_utc}`;
+        document.getElementById("artifactCount").textContent = `artifacts: ${manifest.artifact_count}`;
+
+        if (!manifest.artifacts.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No artifacts found.";
+          content.appendChild(empty);
+          return;
+        }
+
+        for (const item of manifest.artifacts) {
+          content.appendChild(renderCard(item));
+        }
+      } catch (error) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = `Could not load artifact manifest: ${error.message}`;
+        content.appendChild(empty);
+      }
+    }
+
+    main();
+  </script>
+</body>
+</html>
