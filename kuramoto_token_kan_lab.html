@@ -263,7 +263,10 @@
           <button class="primary" id="train">Train KAN</button>
           <button class="secondary" id="nextSample">Next Sample</button>
           <button class="secondary" id="reset">Reset Model</button>
+          <button class="secondary" id="exportModel">Export Model</button>
+          <button class="secondary" id="importModel">Import Model</button>
         </div>
+        <input id="modelFile" type="file" accept=".json,application/json" hidden>
 
         <div class="note">
           Each sample uses one oscillator state as a token sequence:
@@ -446,6 +449,28 @@
           valid
         };
       }
+
+      toJSON() {
+        return {
+          inputDim: this.inputDim,
+          knots: this.knots,
+          bias: this.bias,
+          weights: this.weights
+        };
+      }
+
+      load(payload) {
+        if (
+          !payload ||
+          payload.inputDim !== this.inputDim ||
+          payload.knots !== this.knots ||
+          !Array.isArray(payload.weights)
+        ) {
+          throw new Error("checkpoint shape does not match current token configuration");
+        }
+        this.bias = Number(payload.bias) || 0;
+        this.weights = payload.weights.map((row) => row.map((value) => Number(value) || 0));
+      }
     }
 
     const elements = {
@@ -461,6 +486,9 @@
       train: document.getElementById("train"),
       nextSample: document.getElementById("nextSample"),
       reset: document.getElementById("reset"),
+      exportModel: document.getElementById("exportModel"),
+      importModel: document.getElementById("importModel"),
+      modelFile: document.getElementById("modelFile"),
       oscillatorsValue: document.getElementById("oscillatorsValue"),
       samplesValue: document.getElementById("samplesValue"),
       couplingValue: document.getElementById("couplingValue"),
@@ -577,6 +605,52 @@
         truth: sample.target,
         pred: model.predictOne(sample.features)
       }));
+      updateStats();
+      renderAll();
+    }
+
+    function exportModel() {
+      if (!model) return;
+      const payload = {
+        savedAt: new Date().toISOString(),
+        config: {
+          oscillators: Number(elements.oscillators.value),
+          samples: Number(elements.samples.value),
+          coupling: Number(elements.coupling.value),
+          spread: Number(elements.spread.value),
+          topology: elements.topology.value,
+          knots: Number(elements.knots.value),
+          epochs: Number(elements.epochs.value),
+          lr: Number(elements.lr.value)
+        },
+        model: model.toJSON()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "kuramoto_token_kan_checkpoint.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importModelFile(file) {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      if (!dataset.length) buildDataset();
+      if (!model || model.inputDim !== dataset[0].features.length || model.knots !== Number(elements.knots.value)) {
+        model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      }
+      model.load(payload.model);
+      const split = Math.max(1, Math.floor(dataset.length * 0.8));
+      validationPredictions = dataset.slice(split).map((sample) => ({
+        truth: sample.target,
+        pred: model.predictOne(sample.features)
+      }));
+      trainingHistory = [];
+      elements.responseMeta.textContent = `loaded checkpoint ${payload.savedAt || ""}`.trim();
       updateStats();
       renderAll();
     }
@@ -770,6 +844,19 @@
       validationPredictions = [];
       updateStats();
       renderAll();
+    });
+    elements.exportModel.addEventListener("click", exportModel);
+    elements.importModel.addEventListener("click", () => elements.modelFile.click());
+    elements.modelFile.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        await importModelFile(file);
+      } catch (error) {
+        elements.responseMeta.textContent = `import failed: ${error.message}`;
+      } finally {
+        elements.modelFile.value = "";
+      }
     });
 
     syncLabels();

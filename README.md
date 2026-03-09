@@ -106,6 +106,9 @@ oscillator tokens:
 http://localhost:8000/kuramoto_token_kan_lab.html
 ```
 
+The page can also export and import its browser-side KAN weights as JSON
+checkpoints.
+
 ## Interactive visualizer
 
 Start a local file server:
