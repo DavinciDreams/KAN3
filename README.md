@@ -107,7 +107,12 @@ http://localhost:8000/kuramoto_token_kan_lab.html
 ```
 
 The page can also export and import its browser-side KAN weights as JSON
-checkpoints.
+checkpoints, and it can load external JSON token sequences and reinterpret them
+as Kuramoto oscillator states for training. It also supports direct token paste
+and common payloads such as `{"input_ids":[...]}`. A format preset dropdown and
+live token-to-oscillator preview are included in the page. Attention masks and
+per-token embedding vectors are also supported, along with a side-by-side raw /
+masked / embedding projection comparison view.
 
 ## Interactive visualizer
 

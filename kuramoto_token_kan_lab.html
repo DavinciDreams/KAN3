@@ -194,6 +194,18 @@
       margin-top: 14px;
     }
 
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.78);
+      color: var(--ink);
+      font: 12px/1.45 var(--mono);
+    }
+
     @media (max-width: 980px) {
       .main { grid-template-columns: 1fr; }
       .controls { position: static; }
@@ -258,6 +270,35 @@
           <input id="lr" type="range" min="0.005" max="0.120" step="0.005" value="0.040">
         </div>
 
+        <div class="group">
+          <div class="eyebrow">External Tokens</div>
+          <label for="tokenPreset">Format Preset</label>
+          <select id="tokenPreset">
+            <option value="plain">Plain Array</option>
+            <option value="input_ids">input_ids Object</option>
+            <option value="batch">HF-style Batch</option>
+            <option value="masked">Masked input_ids</option>
+            <option value="embeddings">Token Embeddings</option>
+          </select>
+          <div class="button-row" style="margin-top:0;">
+            <button class="secondary" id="importTokens">Import Tokens</button>
+            <button class="secondary" id="useImported">Use Imported</button>
+            <button class="secondary" id="pasteTokens">Paste Tokens</button>
+            <button class="secondary" id="loadPasted">Load Pasted</button>
+            <button class="secondary" id="insertPreset">Insert Preset</button>
+          </div>
+          <input id="tokenFile" type="file" accept=".json,application/json" hidden>
+          <textarea id="tokenText" placeholder='Paste JSON like [12, 42, 5], {"input_ids":[12,42,5]}, or [{"input_ids":[1,2,3]}, {"input_ids":[4,5,6]}]'></textarea>
+          <div class="note" style="margin-top:10px;">
+            Accepts JSON arrays like <code>[12, 42, 5]</code> or batches like
+            <code>[[12, 42, 5], [9, 3, 88]]</code>, plus objects like
+            <code>{"input_ids":[12,42,5], "attention_mask":[1,1,0]}</code> or
+            <code>{"embeddings":[[0.2,0.1],[0.9,-0.4]]}</code>. Token ids or embedding vectors
+            are projected into oscillator phase and frequency values, then rolled forward with the
+            current Kuramoto settings.
+          </div>
+        </div>
+
         <div class="button-row">
           <button class="primary" id="generate">Generate Tokens</button>
           <button class="primary" id="train">Train KAN</button>
@@ -276,6 +317,22 @@
       </aside>
 
       <div class="stack">
+        <section class="panel card">
+          <div class="head">
+            <h2>Mapping Preview</h2>
+            <div class="meta" id="previewMeta">token id to oscillator projection</div>
+          </div>
+          <canvas id="previewCanvas" width="900" height="260"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Projection Compare</h2>
+            <div class="meta" id="compareMeta">raw vs masked vs embedding projections</div>
+          </div>
+          <canvas id="compareCanvas" width="900" height="280"></canvas>
+        </section>
+
         <section class="panel card">
           <div class="head">
             <h2>Token Heatmap</h2>
@@ -489,6 +546,14 @@
       exportModel: document.getElementById("exportModel"),
       importModel: document.getElementById("importModel"),
       modelFile: document.getElementById("modelFile"),
+      importTokens: document.getElementById("importTokens"),
+      useImported: document.getElementById("useImported"),
+      pasteTokens: document.getElementById("pasteTokens"),
+      loadPasted: document.getElementById("loadPasted"),
+      tokenPreset: document.getElementById("tokenPreset"),
+      insertPreset: document.getElementById("insertPreset"),
+      tokenFile: document.getElementById("tokenFile"),
+      tokenText: document.getElementById("tokenText"),
       oscillatorsValue: document.getElementById("oscillatorsValue"),
       samplesValue: document.getElementById("samplesValue"),
       couplingValue: document.getElementById("couplingValue"),
@@ -500,12 +565,16 @@
       trainLossStat: document.getElementById("trainLossStat"),
       valLossStat: document.getElementById("valLossStat"),
       corrStat: document.getElementById("corrStat"),
+      previewMeta: document.getElementById("previewMeta"),
+      compareMeta: document.getElementById("compareMeta"),
       tokenMeta: document.getElementById("tokenMeta"),
       lossMeta: document.getElementById("lossMeta"),
       scatterMeta: document.getElementById("scatterMeta"),
       responseMeta: document.getElementById("responseMeta")
     };
 
+    const previewCtx = document.getElementById("previewCanvas").getContext("2d");
+    const compareCtx = document.getElementById("compareCanvas").getContext("2d");
     const tokenCtx = document.getElementById("tokenCanvas").getContext("2d");
     const lossCtx = document.getElementById("lossCanvas").getContext("2d");
     const scatterCtx = document.getElementById("scatterCanvas").getContext("2d");
@@ -516,6 +585,19 @@
     let model = null;
     let trainingHistory = [];
     let validationPredictions = [];
+    let importedTokenSequences = [];
+    let previewSequence = null;
+
+    const PRESET_EXAMPLES = {
+      plain: [12, 42, 5, 88, 101, 3, 19],
+      input_ids: { input_ids: [12, 42, 5, 88, 101, 3, 19] },
+      batch: [{ input_ids: [12, 42, 5, 88] }, { input_ids: [9, 3, 88, 21] }],
+      masked: { input_ids: [12, 42, 5, 88, 101, 3], attention_mask: [1, 1, 1, 0, 0, 1] },
+      embeddings: {
+        embeddings: [[0.2, 0.1, -0.3], [0.9, -0.4, 0.2], [-0.2, 0.6, 0.8], [0.1, -0.1, 0.5]],
+        attention_mask: [1, 1, 1, 1]
+      }
+    };
 
     function syncLabels() {
       elements.oscillatorsValue.textContent = elements.oscillators.value;
@@ -573,6 +655,161 @@
       validationPredictions = [];
       updateStats();
       renderAll();
+    }
+
+    function updatePreviewFromSequences(sequences) {
+      previewSequence = sequences && sequences.length ? sequences[0] : null;
+      renderAll();
+    }
+
+    function normalizeImportedEntry(entry) {
+      if (Array.isArray(entry)) {
+        return { tokens: entry, attentionMask: null, embeddings: null };
+      }
+      if (entry && typeof entry === "object") {
+        return {
+          tokens: Array.isArray(entry.input_ids) ? entry.input_ids : Array.isArray(entry.tokens) ? entry.tokens : Array.isArray(entry.ids) ? entry.ids : [],
+          attentionMask: Array.isArray(entry.attention_mask) ? entry.attention_mask : Array.isArray(entry.attentionMask) ? entry.attentionMask : null,
+          embeddings: Array.isArray(entry.embeddings) ? entry.embeddings : null
+        };
+      }
+      throw new Error("unsupported token entry");
+    }
+
+    function extractTokenSequences(payload) {
+      if (Array.isArray(payload)) {
+        if (!payload.length) {
+          throw new Error("token payload is empty");
+        }
+        if (payload.every((item) => typeof item === "number")) {
+          return [normalizeImportedEntry(payload)];
+        }
+        if (payload.every((item) => Array.isArray(item))) {
+          return payload.map((item) => normalizeImportedEntry(item));
+        }
+        if (payload.every((item) => item && typeof item === "object")) {
+          return payload.map((item) => normalizeImportedEntry(item));
+        }
+      }
+
+      if (payload && typeof payload === "object") {
+        if (Array.isArray(payload.input_ids) || Array.isArray(payload.tokens) || Array.isArray(payload.ids) || Array.isArray(payload.embeddings)) {
+          return [normalizeImportedEntry(payload)];
+        }
+        if (Array.isArray(payload.batch)) return extractTokenSequences(payload.batch);
+        if (Array.isArray(payload.examples)) return extractTokenSequences(payload.examples);
+      }
+
+      throw new Error("unsupported token JSON format");
+    }
+
+    function normalizeTokenValue(value, fallback = 0) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return fallback;
+      const wrapped = ((numeric % 1024) + 1024) % 1024;
+      return wrapped / 1023;
+    }
+
+    function projectSequenceToSample(sequence, oscillatorCount, coupling, spread, topology) {
+      const entry = normalizeImportedEntry(sequence);
+      const seq = Array.isArray(entry.tokens) ? entry.tokens : [];
+      const attentionMask = Array.isArray(entry.attentionMask) ? entry.attentionMask : [];
+      const embeddings = Array.isArray(entry.embeddings) ? entry.embeddings : [];
+      const tokenRows = [];
+      const features = [];
+      const phases = [];
+      const freqs = [];
+
+      for (let i = 0; i < oscillatorCount; i += 1) {
+        const rawToken = seq.length ? seq[i % seq.length] : i;
+        const embedding = embeddings.length ? embeddings[i % embeddings.length] : null;
+        const mask = attentionMask.length ? Number(attentionMask[i % attentionMask.length]) : 1;
+        let tokenScalar;
+        if (Array.isArray(embedding)) {
+          const avgEmbedding = embedding.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, embedding.length);
+          tokenScalar = normalizeTokenValue(avgEmbedding * 256, i / Math.max(1, oscillatorCount - 1));
+        } else if (Array.isArray(rawToken)) {
+          const avg = rawToken.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, rawToken.length);
+          tokenScalar = normalizeTokenValue(avg, i / Math.max(1, oscillatorCount - 1));
+        } else if (typeof rawToken === "object" && rawToken !== null) {
+          tokenScalar = normalizeTokenValue(rawToken.id ?? rawToken.token ?? rawToken.value ?? i, i / Math.max(1, oscillatorCount - 1));
+        } else {
+          tokenScalar = normalizeTokenValue(rawToken, i / Math.max(1, oscillatorCount - 1));
+        }
+        if (mask <= 0) {
+          tokenScalar = 0;
+        }
+
+        const phase = tokenScalar * TAU;
+        const freqNorm = Math.max(-1, Math.min(1, (tokenScalar - 0.5) * 2));
+        const freq = freqNorm * Math.max(0.1, spread * 1.8);
+        phases.push(phase);
+        freqs.push(freq);
+
+        const cosVal = Math.cos(phase);
+        const sinVal = Math.sin(phase);
+        tokenRows.push([cosVal, sinVal, mask <= 0 ? 0 : freqNorm]);
+        features.push(cosVal, sinVal, freqNorm);
+      }
+
+      features.push((coupling - 1.125) / 1.125);
+      features.push(topology === "ring" ? 1 : -1);
+
+      let rollout = phases.slice();
+      for (let step = 0; step < 18; step += 1) {
+        rollout = kuramotoStep(rollout, freqs, coupling, topology, 0.04);
+      }
+
+      return {
+        features,
+        target: coherence(rollout),
+        tokens: tokenRows,
+        topology,
+        coupling
+      };
+    }
+
+    function buildDatasetFromImportedTokens() {
+      if (!importedTokenSequences.length) {
+        elements.tokenMeta.textContent = "no imported tokens loaded";
+        return;
+      }
+      const oscillatorCount = Number(elements.oscillators.value);
+      const coupling = Number(elements.coupling.value);
+      const spread = Number(elements.spread.value);
+      const topology = elements.topology.value;
+
+      dataset = importedTokenSequences.map((sequence) =>
+        projectSequenceToSample(sequence, oscillatorCount, coupling, spread, topology)
+      );
+
+      currentSampleIndex = 0;
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      trainingHistory = [];
+      validationPredictions = [];
+      elements.tokenMeta.textContent = `imported ${dataset.length} token sequences`;
+      updateStats();
+      renderAll();
+    }
+
+    async function importTokenFile(file) {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      importedTokenSequences = extractTokenSequences(payload);
+      elements.tokenText.value = JSON.stringify(payload, null, 2);
+      elements.tokenMeta.textContent = `loaded ${importedTokenSequences.length} external token sequences`;
+      updatePreviewFromSequences(importedTokenSequences);
+    }
+
+    function importTokenText() {
+      const raw = elements.tokenText.value.trim();
+      if (!raw) {
+        throw new Error("paste token JSON first");
+      }
+      const payload = JSON.parse(raw);
+      importedTokenSequences = extractTokenSequences(payload);
+      elements.tokenMeta.textContent = `loaded ${importedTokenSequences.length} pasted token sequences`;
+      updatePreviewFromSequences(importedTokenSequences);
     }
 
     function correlation(points) {
@@ -667,6 +904,142 @@
         elements.valLossStat.textContent = "-";
         elements.corrStat.textContent = "-";
       }
+    }
+
+    function drawMappingPreview() {
+      const canvas = previewCtx.canvas;
+      previewCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const sequence = previewSequence;
+      if (!sequence) {
+        previewCtx.fillStyle = "rgba(22, 32, 40, 0.55)";
+        previewCtx.font = "14px IBM Plex Mono, monospace";
+        previewCtx.fillText("Import or paste token JSON to preview the oscillator projection.", 28, canvas.height / 2);
+        elements.previewMeta.textContent = "token id to oscillator projection";
+        return;
+      }
+
+      const entry = normalizeImportedEntry(sequence);
+      const sequenceTokens = entry.tokens || [];
+      const attentionMask = entry.attentionMask || [];
+      const embeddings = entry.embeddings || [];
+      const oscillatorCount = Number(elements.oscillators.value);
+      const count = Math.min(
+        Math.max(sequenceTokens.length, embeddings.length, attentionMask.length, 1),
+        oscillatorCount
+      );
+      const pad = { top: 24, right: 24, bottom: 34, left: 40 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+
+      for (let i = 0; i < count; i += 1) {
+        const raw = sequenceTokens.length ? sequenceTokens[i % sequenceTokens.length] : i;
+        const embedding = embeddings.length ? embeddings[i % embeddings.length] : null;
+        const mask = attentionMask.length ? Number(attentionMask[i % attentionMask.length]) : 1;
+        let tokenScalar;
+        if (Array.isArray(embedding)) {
+          const avgEmbedding = embedding.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, embedding.length);
+          tokenScalar = normalizeTokenValue(avgEmbedding * 256);
+        } else if (Array.isArray(raw)) {
+          tokenScalar = normalizeTokenValue(raw.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, raw.length));
+        } else {
+          tokenScalar = normalizeTokenValue(raw && typeof raw === "object" ? raw.id ?? raw.token ?? raw.value ?? i : raw);
+        }
+        if (mask <= 0) tokenScalar = 0;
+        const phaseNorm = tokenScalar;
+        const freqNorm = (tokenScalar - 0.5) * 2;
+        const x = pad.left + (i / Math.max(1, count - 1)) * plotW;
+
+        previewCtx.strokeStyle = "rgba(22, 32, 40, 0.08)";
+        previewCtx.beginPath();
+        previewCtx.moveTo(x, pad.top);
+        previewCtx.lineTo(x, pad.top + plotH);
+        previewCtx.stroke();
+
+        previewCtx.fillStyle = mask <= 0 ? "#9ca3af" : "#235b63";
+        previewCtx.beginPath();
+        previewCtx.arc(x, pad.top + (1 - phaseNorm) * plotH, 5, 0, TAU);
+        previewCtx.fill();
+
+        previewCtx.fillStyle = mask <= 0 ? "#c6cbd1" : "#bc5638";
+        previewCtx.beginPath();
+        previewCtx.arc(x, pad.top + (1 - (freqNorm + 1) / 2) * plotH, 5, 0, TAU);
+        previewCtx.fill();
+      }
+
+      previewCtx.fillStyle = "#162028";
+      previewCtx.font = "12px IBM Plex Mono, monospace";
+      previewCtx.fillText("phase", 12, pad.top + 10);
+      previewCtx.fillText("freq", 12, pad.top + 28);
+      elements.previewMeta.textContent = `previewing ${count} mappings | masks ${attentionMask.length || 0} | embeddings ${embeddings.length || 0}`;
+    }
+
+    function drawProjectionCompare() {
+      const canvas = compareCtx.canvas;
+      compareCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!previewSequence) {
+        compareCtx.fillStyle = "rgba(22, 32, 40, 0.55)";
+        compareCtx.font = "14px IBM Plex Mono, monospace";
+        compareCtx.fillText("Load token JSON to compare projection modes.", 28, canvas.height / 2);
+        elements.compareMeta.textContent = "raw vs masked vs embedding projections";
+        return;
+      }
+
+      const entry = normalizeImportedEntry(previewSequence);
+      const variants = [
+        { label: "raw", tokens: entry.tokens || [], attentionMask: null, embeddings: null, color: "#235b63" },
+        { label: "masked", tokens: entry.tokens || [], attentionMask: entry.attentionMask || null, embeddings: null, color: "#9c6b2f" },
+        { label: "embedding", tokens: entry.tokens || [], attentionMask: entry.attentionMask || null, embeddings: entry.embeddings || null, color: "#bc5638" }
+      ];
+
+      const cols = 3;
+      const margin = 18;
+      const cardW = (canvas.width - margin * (cols + 1)) / cols;
+      const cardH = canvas.height - margin * 2;
+      const oscillatorCount = Number(elements.oscillators.value);
+
+      variants.forEach((variant, idx) => {
+        const x0 = margin + idx * (cardW + margin);
+        const y0 = margin;
+        compareCtx.strokeStyle = "rgba(22, 32, 40, 0.12)";
+        compareCtx.strokeRect(x0, y0, cardW, cardH);
+        compareCtx.fillStyle = "#162028";
+        compareCtx.font = "12px IBM Plex Mono, monospace";
+        compareCtx.fillText(variant.label, x0 + 8, y0 + 16);
+
+        const count = Math.min(
+          Math.max(
+            (variant.tokens || []).length,
+            (variant.attentionMask || []).length,
+            (variant.embeddings || []).length,
+            1
+          ),
+          oscillatorCount
+        );
+
+        for (let i = 0; i < count; i += 1) {
+          const raw = (variant.tokens || []).length ? variant.tokens[i % variant.tokens.length] : i;
+          const embedding = (variant.embeddings || []).length ? variant.embeddings[i % variant.embeddings.length] : null;
+          const mask = (variant.attentionMask || []).length ? Number(variant.attentionMask[i % variant.attentionMask.length]) : 1;
+          let scalar;
+          if (Array.isArray(embedding)) {
+            scalar = normalizeTokenValue(embedding.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, embedding.length) * 256);
+          } else if (Array.isArray(raw)) {
+            scalar = normalizeTokenValue(raw.reduce((sum, value) => sum + Number(value || 0), 0) / Math.max(1, raw.length));
+          } else {
+            scalar = normalizeTokenValue(raw && typeof raw === "object" ? raw.id ?? raw.token ?? raw.value ?? i : raw);
+          }
+          if (mask <= 0) scalar = 0;
+
+          const px = x0 + 14 + (i / Math.max(1, count - 1)) * (cardW - 28);
+          const py = y0 + 26 + (1 - scalar) * (cardH - 48);
+          compareCtx.fillStyle = mask <= 0 ? "#c6cbd1" : variant.color;
+          compareCtx.beginPath();
+          compareCtx.arc(px, py, 4.5, 0, TAU);
+          compareCtx.fill();
+        }
+      });
+
+      elements.compareMeta.textContent = "same sample projected through three token interpretations";
     }
 
     function drawTokenHeatmap() {
@@ -821,6 +1194,8 @@
     }
 
     function renderAll() {
+      drawMappingPreview();
+      drawProjectionCompare();
       drawTokenHeatmap();
       drawLossCurve();
       drawScatter();
@@ -858,8 +1233,55 @@
         elements.modelFile.value = "";
       }
     });
+    elements.importTokens.addEventListener("click", () => elements.tokenFile.click());
+    elements.useImported.addEventListener("click", buildDatasetFromImportedTokens);
+    elements.pasteTokens.addEventListener("click", () => elements.tokenText.focus());
+    elements.insertPreset.addEventListener("click", () => {
+      const example = PRESET_EXAMPLES[elements.tokenPreset.value];
+      elements.tokenText.value = JSON.stringify(example, null, 2);
+      try {
+        importTokenText();
+      } catch (error) {
+        elements.tokenMeta.textContent = `preset load failed: ${error.message}`;
+      }
+    });
+    elements.loadPasted.addEventListener("click", () => {
+      try {
+        importTokenText();
+      } catch (error) {
+        elements.tokenMeta.textContent = `paste import failed: ${error.message}`;
+      }
+    });
+    elements.tokenText.addEventListener("input", () => {
+      const raw = elements.tokenText.value.trim();
+      if (!raw) {
+        previewSequence = null;
+        renderAll();
+        return;
+      }
+      try {
+        const payload = JSON.parse(raw);
+        const sequences = extractTokenSequences(payload);
+        updatePreviewFromSequences(sequences);
+      } catch {
+        elements.previewMeta.textContent = "waiting for valid token JSON";
+      }
+    });
+    elements.tokenFile.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        await importTokenFile(file);
+      } catch (error) {
+        elements.tokenMeta.textContent = `token import failed: ${error.message}`;
+      } finally {
+        elements.tokenFile.value = "";
+      }
+    });
 
     syncLabels();
+    elements.tokenText.value = JSON.stringify(PRESET_EXAMPLES.plain, null, 2);
+    updatePreviewFromSequences([PRESET_EXAMPLES.plain]);
     buildDataset();
   </script>
 </body>
