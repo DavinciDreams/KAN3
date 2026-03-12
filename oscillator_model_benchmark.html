@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oscillator Model Benchmark</title>
+  <style>
+    :root {
+      --bg: #f4eee3;
+      --panel: rgba(255, 251, 244, 0.9);
+      --line: rgba(20, 30, 38, 0.12);
+      --ink: #162028;
+      --muted: #61707a;
+      --accent: #bc5638;
+      --accent2: #235b63;
+      --accent3: #7d5f97;
+      --mono: "IBM Plex Mono", Consolas, monospace;
+      --sans: "Space Grotesk", "Segoe UI", sans-serif;
+      --shadow: 0 24px 60px rgba(41, 33, 21, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(188, 86, 56, 0.16), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(35, 91, 99, 0.14), transparent 28%),
+        linear-gradient(135deg, #efe3d2 0%, #f8f5ee 54%, #ece7df 100%);
+    }
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+    .hero { padding: 28px 30px; display: grid; gap: 10px; }
+    h1, h2 { margin: 0; letter-spacing: -0.03em; }
+    h1 { font-size: clamp(2rem, 4vw, 4rem); line-height: 0.95; }
+    .sub { color: var(--muted); max-width: 62rem; line-height: 1.6; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 18px;
+    }
+    .stat {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.76);
+      border: 1px solid var(--line);
+    }
+    .stat span {
+      display: block;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .stat strong { font-size: 1.8rem; line-height: 1; }
+    .main {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .controls { padding: 22px; position: sticky; top: 22px; }
+    .group {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .group:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .eyebrow {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 0.93rem;
+    }
+    .value {
+      color: var(--accent2);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .primary { background: var(--ink); color: #fff; }
+    .secondary {
+      background: rgba(255,255,255,0.8);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .stack { display: grid; gap: 20px; }
+    .card { padding: 18px; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .meta {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.52));
+    }
+    .note {
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.92rem;
+      margin-top: 14px;
+    }
+    @media (max-width: 980px) {
+      .main { grid-template-columns: 1fr; }
+      .controls { position: static; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel hero">
+      <h1>Oscillator Model Benchmark</h1>
+      <div class="sub">
+        Side-by-side benchmark for scalar Kuramoto tokens, flattened token-KAN readout, and
+        multichannel oscillator tokens. Uses matched sample budgets and reports rough relative
+        compute rather than pretending to be a profiler.
+      </div>
+    </section>
+
+    <section class="panel stats">
+      <div class="stat"><span>Samples</span><strong id="samplesStat">0</strong></div>
+      <div class="stat"><span>Tokens</span><strong id="tokensStat">24</strong></div>
+      <div class="stat"><span>Channels</span><strong id="channelsStat">4</strong></div>
+      <div class="stat"><span>Best Model</span><strong id="bestStat">-</strong></div>
+    </section>
+
+    <section class="main">
+      <aside class="panel controls">
+        <div class="group">
+          <div class="eyebrow">Shared Budget</div>
+          <label for="tokens">Tokens <span class="value" id="tokensValue">24</span></label>
+          <input id="tokens" type="range" min="8" max="96" step="4" value="24">
+
+          <label for="channels">Channels <span class="value" id="channelsValue">4</span></label>
+          <input id="channels" type="range" min="2" max="16" step="2" value="4">
+
+          <label for="samples">Samples <span class="value" id="samplesValue">120</span></label>
+          <input id="samples" type="range" min="40" max="240" step="10" value="120">
+
+          <label for="steps">Sync Steps <span class="value" id="stepsValue">12</span></label>
+          <input id="steps" type="range" min="4" max="30" step="1" value="12">
+        </div>
+
+        <div class="group">
+          <div class="eyebrow">Dynamics</div>
+          <label for="coupling">Coupling <span class="value" id="couplingValue">0.80</span></label>
+          <input id="coupling" type="range" min="0.05" max="2.00" step="0.01" value="0.80">
+
+          <label for="crossCoupling">Cross-channel <span class="value" id="crossValue">0.12</span></label>
+          <input id="crossCoupling" type="range" min="0.00" max="0.60" step="0.01" value="0.12">
+        </div>
+
+        <div class="group">
+          <div class="eyebrow">Readout</div>
+          <label for="knots">Spline Knots <span class="value" id="knotsValue">9</span></label>
+          <input id="knots" type="range" min="5" max="17" step="2" value="9">
+
+          <label for="epochs">Epochs <span class="value" id="epochsValue">120</span></label>
+          <input id="epochs" type="range" min="20" max="300" step="10" value="120">
+
+          <label for="lr">Learning Rate <span class="value" id="lrValue">0.040</span></label>
+          <input id="lr" type="range" min="0.005" max="0.120" step="0.005" value="0.040">
+        </div>
+
+        <div class="button-row">
+          <button class="primary" id="run">Run Benchmark</button>
+          <button class="secondary" id="nextSample">Next Sample</button>
+        </div>
+
+        <div class="note">
+          Compute bars are relative estimates. The goal is to compare scaling behavior:
+          scalar mean-field, flattened token KAN, and multichannel mean-field plus KAN readout.
+        </div>
+      </aside>
+
+      <div class="stack">
+        <section class="panel card">
+          <div class="head">
+            <h2>Relative Compute</h2>
+            <div class="meta" id="computeMeta">rough per-run operation scale</div>
+          </div>
+          <canvas id="computeCanvas" width="940" height="280"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Order Trajectory</h2>
+            <div class="meta" id="trajectoryMeta">current sample dynamics</div>
+          </div>
+          <canvas id="trajectoryCanvas" width="940" height="300"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Validation Loss</h2>
+            <div class="meta" id="lossMeta">shared additive KAN readout</div>
+          </div>
+          <canvas id="lossCanvas" width="940" height="260"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Prediction Scatter</h2>
+            <div class="meta" id="scatterMeta">validation predictions by model</div>
+          </div>
+          <canvas id="scatterCanvas" width="940" height="300"></canvas>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TAU = Math.PI * 2;
+
+    function mulberry32(seed) {
+      let state = seed >>> 0;
+      return function () {
+        state |= 0;
+        state = (state + 0x6D2B79F5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function triangularBasis(value, knots) {
+      const out = new Array(knots).fill(0);
+      const scaled = ((value + 1) / 2) * (knots - 1);
+      const left = Math.max(0, Math.min(knots - 2, Math.floor(scaled)));
+      const frac = scaled - left;
+      out[left] = 1 - frac;
+      out[left + 1] = frac;
+      return out;
+    }
+
+    class AdditiveKAN {
+      constructor(inputDim, knots) {
+        this.inputDim = inputDim;
+        this.knots = knots;
+        this.bias = 0;
+        this.weights = Array.from({ length: inputDim }, () =>
+          Array.from({ length: knots }, () => (Math.random() - 0.5) * 0.04)
+        );
+      }
+
+      predict(features) {
+        let sum = this.bias;
+        for (let i = 0; i < this.inputDim; i += 1) {
+          const basis = triangularBasis(features[i], this.knots);
+          for (let k = 0; k < this.knots; k += 1) sum += this.weights[i][k] * basis[k];
+        }
+        return Math.max(0, Math.min(1, sum));
+      }
+
+      train(dataset, epochs, lr) {
+        const split = Math.max(1, Math.floor(dataset.length * 0.8));
+        const train = dataset.slice(0, split);
+        const valid = dataset.slice(split);
+        const history = [];
+
+        for (let epoch = 0; epoch < epochs; epoch += 1) {
+          const grad = Array.from({ length: this.inputDim }, () => new Array(this.knots).fill(0));
+          let biasGrad = 0;
+          let trainLoss = 0;
+
+          for (const sample of train) {
+            const pred = this.predict(sample.features);
+            const error = pred - sample.target;
+            trainLoss += error * error;
+            biasGrad += 2 * error;
+            for (let i = 0; i < this.inputDim; i += 1) {
+              const basis = triangularBasis(sample.features[i], this.knots);
+              for (let k = 0; k < this.knots; k += 1) grad[i][k] += 2 * error * basis[k];
+            }
+          }
+
+          const scale = 1 / train.length;
+          this.bias -= lr * biasGrad * scale;
+          for (let i = 0; i < this.inputDim; i += 1) {
+            for (let k = 0; k < this.knots; k += 1) this.weights[i][k] -= lr * grad[i][k] * scale;
+          }
+
+          let valLoss = 0;
+          for (const sample of valid) {
+            const error = this.predict(sample.features) - sample.target;
+            valLoss += error * error;
+          }
+          history.push({
+            trainLoss: trainLoss / train.length,
+            valLoss: valid.length ? valLoss / valid.length : trainLoss / train.length
+          });
+        }
+
+        return {
+          history,
+          predictions: valid.map((sample) => ({ truth: sample.target, pred: this.predict(sample.features) }))
+        };
+      }
+    }
+
+    const elements = {
+      tokens: document.getElementById("tokens"),
+      channels: document.getElementById("channels"),
+      samples: document.getElementById("samples"),
+      steps: document.getElementById("steps"),
+      coupling: document.getElementById("coupling"),
+      crossCoupling: document.getElementById("crossCoupling"),
+      knots: document.getElementById("knots"),
+      epochs: document.getElementById("epochs"),
+      lr: document.getElementById("lr"),
+      run: document.getElementById("run"),
+      nextSample: document.getElementById("nextSample"),
+      tokensValue: document.getElementById("tokensValue"),
+      channelsValue: document.getElementById("channelsValue"),
+      samplesValue: document.getElementById("samplesValue"),
+      stepsValue: document.getElementById("stepsValue"),
+      couplingValue: document.getElementById("couplingValue"),
+      crossValue: document.getElementById("crossValue"),
+      knotsValue: document.getElementById("knotsValue"),
+      epochsValue: document.getElementById("epochsValue"),
+      lrValue: document.getElementById("lrValue"),
+      samplesStat: document.getElementById("samplesStat"),
+      tokensStat: document.getElementById("tokensStat"),
+      channelsStat: document.getElementById("channelsStat"),
+      bestStat: document.getElementById("bestStat"),
+      computeMeta: document.getElementById("computeMeta"),
+      trajectoryMeta: document.getElementById("trajectoryMeta"),
+      lossMeta: document.getElementById("lossMeta"),
+      scatterMeta: document.getElementById("scatterMeta")
+    };
+
+    const computeCtx = document.getElementById("computeCanvas").getContext("2d");
+    const trajectoryCtx = document.getElementById("trajectoryCanvas").getContext("2d");
+    const lossCtx = document.getElementById("lossCanvas").getContext("2d");
+    const scatterCtx = document.getElementById("scatterCanvas").getContext("2d");
+
+    let currentSampleIndex = 0;
+    let benchmark = null;
+
+    function syncLabels() {
+      elements.tokensValue.textContent = elements.tokens.value;
+      elements.channelsValue.textContent = elements.channels.value;
+      elements.samplesValue.textContent = elements.samples.value;
+      elements.stepsValue.textContent = elements.steps.value;
+      elements.couplingValue.textContent = Number(elements.coupling.value).toFixed(2);
+      elements.crossValue.textContent = Number(elements.crossCoupling.value).toFixed(2);
+      elements.knotsValue.textContent = elements.knots.value;
+      elements.epochsValue.textContent = elements.epochs.value;
+      elements.lrValue.textContent = Number(elements.lr.value).toFixed(3);
+    }
+
+    function coherence(phases) {
+      let real = 0;
+      let imag = 0;
+      for (const phase of phases) {
+        real += Math.cos(phase);
+        imag += Math.sin(phase);
+      }
+      return Math.hypot(real / phases.length, imag / phases.length);
+    }
+
+    function scalarSample(rng, tokens, steps, coupling) {
+      const phases = Array.from({ length: tokens }, () => rng() * TAU);
+      const freqs = Array.from({ length: tokens }, () => (rng() - 0.5) * 1.2);
+      const trajectory = [];
+      let current = phases.slice();
+
+      for (let s = 0; s < steps; s += 1) {
+        let meanReal = 0;
+        let meanImag = 0;
+        for (const phase of current) {
+          meanReal += Math.cos(phase);
+          meanImag += Math.sin(phase);
+        }
+        meanReal /= tokens;
+        meanImag /= tokens;
+        const meanPhase = Math.atan2(meanImag, meanReal);
+        current = current.map((phase, i) =>
+          ((phase + 0.05 * (freqs[i] + coupling * Math.sin(meanPhase - phase))) % TAU + TAU) % TAU
+        );
+        trajectory.push(coherence(current));
+      }
+
+      const meanCos = current.reduce((sum, phase) => sum + Math.cos(phase), 0) / tokens;
+      const meanSin = current.reduce((sum, phase) => sum + Math.sin(phase), 0) / tokens;
+      const meanFreq = freqs.reduce((sum, value) => sum + value, 0) / tokens;
+      return {
+        trajectory,
+        target: trajectory[trajectory.length - 1],
+        features: [meanCos, meanSin, meanFreq, (coupling - 1.0) / 1.0]
+      };
+    }
+
+    function tokenKanSample(rng, tokens, steps, coupling) {
+      const phases = Array.from({ length: tokens }, () => rng() * TAU);
+      const freqs = Array.from({ length: tokens }, () => (rng() - 0.5) * 1.2);
+      let current = phases.slice();
+      const trajectory = [];
+
+      for (let s = 0; s < steps; s += 1) {
+        let meanReal = 0;
+        let meanImag = 0;
+        for (const phase of current) {
+          meanReal += Math.cos(phase);
+          meanImag += Math.sin(phase);
+        }
+        meanReal /= tokens;
+        meanImag /= tokens;
+        const meanPhase = Math.atan2(meanImag, meanReal);
+        current = current.map((phase, i) =>
+          ((phase + 0.05 * (freqs[i] + coupling * Math.sin(meanPhase - phase))) % TAU + TAU) % TAU
+        );
+        trajectory.push(coherence(current));
+      }
+
+      const features = [];
+      for (let i = 0; i < tokens; i += 1) {
+        features.push(Math.cos(phases[i]), Math.sin(phases[i]), Math.max(-1, Math.min(1, freqs[i])));
+      }
+      features.push((coupling - 1.0) / 1.0);
+      return {
+        trajectory,
+        target: trajectory[trajectory.length - 1],
+        features
+      };
+    }
+
+    function multichannelSample(rng, tokens, channels, steps, coupling, crossCoupling) {
+      let phases = Array.from({ length: tokens }, () =>
+        Array.from({ length: channels }, () => rng() * TAU)
+      );
+      const freqs = Array.from({ length: tokens }, () =>
+        Array.from({ length: channels }, () => (rng() - 0.5) * 1.2)
+      );
+      const trajectory = [];
+
+      for (let s = 0; s < steps; s += 1) {
+        const meanReal = new Array(channels).fill(0);
+        const meanImag = new Array(channels).fill(0);
+        for (let i = 0; i < tokens; i += 1) {
+          for (let c = 0; c < channels; c += 1) {
+            meanReal[c] += Math.cos(phases[i][c]);
+            meanImag[c] += Math.sin(phases[i][c]);
+          }
+        }
+        for (let c = 0; c < channels; c += 1) {
+          meanReal[c] /= tokens;
+          meanImag[c] /= tokens;
+        }
+
+        const next = Array.from({ length: tokens }, () => new Array(channels).fill(0));
+        for (let i = 0; i < tokens; i += 1) {
+          for (let c = 0; c < channels; c += 1) {
+            const meanPhase = Math.atan2(meanImag[c], meanReal[c]);
+            let cross = 0;
+            for (let d = 0; d < channels; d += 1) if (d !== c) cross += Math.sin(phases[i][d] - phases[i][c]);
+            next[i][c] = ((phases[i][c] + 0.05 * (freqs[i][c] + coupling * Math.sin(meanPhase - phases[i][c]) + crossCoupling * cross)) % TAU + TAU) % TAU;
+          }
+        }
+        phases = next;
+
+        let avgOrder = 0;
+        for (let c = 0; c < channels; c += 1) {
+          let real = 0;
+          let imag = 0;
+          for (let i = 0; i < tokens; i += 1) {
+            real += Math.cos(phases[i][c]);
+            imag += Math.sin(phases[i][c]);
+          }
+          avgOrder += Math.hypot(real / tokens, imag / tokens);
+        }
+        trajectory.push(avgOrder / channels);
+      }
+
+      const features = [];
+      for (let c = 0; c < channels; c += 1) {
+        let meanCos = 0;
+        let meanSin = 0;
+        for (let i = 0; i < tokens; i += 1) {
+          meanCos += Math.cos(phases[i][c]);
+          meanSin += Math.sin(phases[i][c]);
+        }
+        features.push(meanCos / tokens, meanSin / tokens);
+      }
+      features.push((coupling - 1.0) / 1.0, crossCoupling / 0.6);
+      return {
+        trajectory,
+        target: trajectory[trajectory.length - 1],
+        features
+      };
+    }
+
+    function trainModel(dataset, knots, epochs, lr) {
+      const model = new AdditiveKAN(dataset[0].features.length, knots);
+      return model.train(dataset, epochs, lr);
+    }
+
+    function estimateOps(tokens, channels, samples, steps, knots, epochs) {
+      const scalar = samples * (tokens * steps + epochs * (4 * knots));
+      const tokenKan = samples * (tokens * steps + epochs * ((tokens * 3 + 1) * knots));
+      const multichannel = samples * (tokens * channels * steps + epochs * ((channels * 2 + 2) * knots));
+      return { scalar, tokenKan, multichannel };
+    }
+
+    function runBenchmark() {
+      const rng = mulberry32(7);
+      const tokens = Number(elements.tokens.value);
+      const channels = Number(elements.channels.value);
+      const samples = Number(elements.samples.value);
+      const steps = Number(elements.steps.value);
+      const coupling = Number(elements.coupling.value);
+      const crossCoupling = Number(elements.crossCoupling.value);
+      const knots = Number(elements.knots.value);
+      const epochs = Number(elements.epochs.value);
+      const lr = Number(elements.lr.value);
+
+      const scalarData = [];
+      const tokenKanData = [];
+      const multichannelData = [];
+
+      for (let i = 0; i < samples; i += 1) {
+        scalarData.push(scalarSample(rng, tokens, steps, coupling));
+        tokenKanData.push(tokenKanSample(rng, tokens, steps, coupling));
+        multichannelData.push(multichannelSample(rng, tokens, channels, steps, coupling, crossCoupling));
+      }
+
+      const scalarTrain = trainModel(scalarData, knots, epochs, lr);
+      const tokenTrain = trainModel(tokenKanData, knots, epochs, lr);
+      const multiTrain = trainModel(multichannelData, knots, epochs, lr);
+
+      const losses = {
+        scalar: scalarTrain.history[scalarTrain.history.length - 1].valLoss,
+        tokenKan: tokenTrain.history[tokenTrain.history.length - 1].valLoss,
+        multichannel: multiTrain.history[multiTrain.history.length - 1].valLoss
+      };
+      const best = Object.entries(losses).sort((a, b) => a[1] - b[1])[0][0];
+
+      benchmark = {
+        samples,
+        tokens,
+        channels,
+        losses,
+        best,
+        scalarData,
+        tokenKanData,
+        multichannelData,
+        scalarTrain,
+        tokenTrain,
+        multiTrain,
+        ops: estimateOps(tokens, channels, samples, steps, knots, epochs)
+      };
+
+      currentSampleIndex = 0;
+      elements.samplesStat.textContent = String(samples);
+      elements.tokensStat.textContent = String(tokens);
+      elements.channelsStat.textContent = String(channels);
+      elements.bestStat.textContent = best;
+      renderAll();
+    }
+
+    function drawCompute() {
+      const canvas = computeCtx.canvas;
+      computeCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!benchmark) return;
+      const values = [
+        { label: "scalar", value: benchmark.ops.scalar, color: "#235b63" },
+        { label: "token-kan", value: benchmark.ops.tokenKan, color: "#bc5638" },
+        { label: "multichannel", value: benchmark.ops.multichannel, color: "#7d5f97" }
+      ];
+      const maxVal = Math.max(...values.map((d) => d.value));
+      values.forEach((item, idx) => {
+        const x = 90 + idx * 250;
+        const h = (item.value / maxVal) * 180;
+        computeCtx.fillStyle = item.color;
+        computeCtx.fillRect(x, 220 - h, 120, h);
+        computeCtx.fillStyle = "#162028";
+        computeCtx.font = "12px IBM Plex Mono, monospace";
+        computeCtx.fillText(item.label, x, 244);
+        computeCtx.fillText(item.value.toExponential(2), x, 260);
+      });
+      elements.computeMeta.textContent = "rough relative op estimate for one full benchmark run";
+    }
+
+    function drawTrajectory() {
+      const canvas = trajectoryCtx.canvas;
+      trajectoryCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!benchmark) return;
+      const pad = { top: 18, right: 18, bottom: 30, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+      const series = [
+        { label: "scalar", data: benchmark.scalarData[currentSampleIndex].trajectory, color: "#235b63" },
+        { label: "token-kan", data: benchmark.tokenKanData[currentSampleIndex].trajectory, color: "#bc5638" },
+        { label: "multichannel", data: benchmark.multichannelData[currentSampleIndex].trajectory, color: "#7d5f97" }
+      ];
+
+      series.forEach((item) => {
+        trajectoryCtx.strokeStyle = item.color;
+        trajectoryCtx.lineWidth = 2.2;
+        item.data.forEach((value, idx) => {
+          const x = pad.left + (idx / Math.max(1, item.data.length - 1)) * plotW;
+          const y = pad.top + (1 - value) * plotH;
+          if (idx === 0) {
+            trajectoryCtx.beginPath();
+            trajectoryCtx.moveTo(x, y);
+          } else {
+            trajectoryCtx.lineTo(x, y);
+          }
+        });
+        trajectoryCtx.stroke();
+      });
+      elements.trajectoryMeta.textContent = `sample ${currentSampleIndex + 1}/${benchmark.samples}`;
+    }
+
+    function drawLosses() {
+      const canvas = lossCtx.canvas;
+      lossCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!benchmark) return;
+      const values = [
+        { label: "scalar", value: benchmark.losses.scalar, color: "#235b63" },
+        { label: "token-kan", value: benchmark.losses.tokenKan, color: "#bc5638" },
+        { label: "multichannel", value: benchmark.losses.multichannel, color: "#7d5f97" }
+      ];
+      const maxVal = Math.max(...values.map((d) => d.value));
+      values.forEach((item, idx) => {
+        const x = 90 + idx * 250;
+        const h = (item.value / maxVal) * 170;
+        lossCtx.fillStyle = item.color;
+        lossCtx.fillRect(x, 210 - h, 120, h);
+        lossCtx.fillStyle = "#162028";
+        lossCtx.font = "12px IBM Plex Mono, monospace";
+        lossCtx.fillText(item.label, x, 236);
+        lossCtx.fillText(item.value.toFixed(4), x, 252);
+      });
+      elements.lossMeta.textContent = "validation loss under matched additive KAN readout budget";
+    }
+
+    function drawScatter() {
+      const canvas = scatterCtx.canvas;
+      scatterCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!benchmark) return;
+      const series = [
+        { points: benchmark.scalarTrain.predictions, color: "#235b63" },
+        { points: benchmark.tokenTrain.predictions, color: "#bc5638" },
+        { points: benchmark.multiTrain.predictions, color: "#7d5f97" }
+      ];
+      const pad = { top: 18, right: 18, bottom: 34, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+      scatterCtx.strokeStyle = "rgba(22, 32, 40, 0.14)";
+      scatterCtx.beginPath();
+      scatterCtx.moveTo(pad.left, pad.top + plotH);
+      scatterCtx.lineTo(pad.left + plotW, pad.top);
+      scatterCtx.stroke();
+      series.forEach((seriesDef) => {
+        seriesDef.points.forEach((point) => {
+          const x = pad.left + point.truth * plotW;
+          const y = pad.top + (1 - point.pred) * plotH;
+          scatterCtx.fillStyle = seriesDef.color;
+          scatterCtx.beginPath();
+          scatterCtx.arc(x, y, 3.8, 0, TAU);
+          scatterCtx.fill();
+        });
+      });
+      elements.scatterMeta.textContent = "all three validation sets overlaid";
+    }
+
+    function renderAll() {
+      drawCompute();
+      drawTrajectory();
+      drawLosses();
+      drawScatter();
+    }
+
+    [elements.tokens, elements.channels, elements.samples, elements.steps, elements.coupling, elements.crossCoupling, elements.knots, elements.epochs, elements.lr]
+      .forEach((input) => input.addEventListener("input", syncLabels));
+    elements.run.addEventListener("click", runBenchmark);
+    elements.nextSample.addEventListener("click", () => {
+      if (!benchmark) return;
+      currentSampleIndex = (currentSampleIndex + 1) % benchmark.samples;
+      renderAll();
+    });
+
+    syncLabels();
+    runBenchmark();
+  </script>
+</body>
+</html>

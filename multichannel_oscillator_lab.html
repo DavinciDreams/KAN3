@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multichannel Oscillator Lab</title>
+  <style>
+    :root {
+      --bg: #f4eee3;
+      --panel: rgba(255, 251, 244, 0.9);
+      --line: rgba(20, 30, 38, 0.12);
+      --ink: #162028;
+      --muted: #61707a;
+      --accent: #bc5638;
+      --accent2: #235b63;
+      --mono: "IBM Plex Mono", Consolas, monospace;
+      --sans: "Space Grotesk", "Segoe UI", sans-serif;
+      --shadow: 0 24px 60px rgba(41, 33, 21, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(188, 86, 56, 0.16), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(35, 91, 99, 0.14), transparent 28%),
+        linear-gradient(135deg, #efe3d2 0%, #f8f5ee 54%, #ece7df 100%);
+    }
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+    .hero { padding: 28px 30px; display: grid; gap: 10px; }
+    h1, h2 { margin: 0; letter-spacing: -0.03em; }
+    h1 { font-size: clamp(2rem, 4vw, 4rem); line-height: 0.95; }
+    .sub { color: var(--muted); max-width: 60rem; line-height: 1.6; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 18px;
+    }
+    .stat {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.76);
+      border: 1px solid var(--line);
+    }
+    .stat span {
+      display: block;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .stat strong { font-size: 1.8rem; line-height: 1; }
+    .main {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .controls {
+      padding: 22px;
+      position: sticky;
+      top: 22px;
+    }
+    .group {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .group:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .eyebrow {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 0.93rem;
+    }
+    .value {
+      color: var(--accent2);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    input[type="range"], select { width: 100%; }
+    input[type="range"] { accent-color: var(--accent); }
+    select {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.76);
+      font: inherit;
+      color: var(--ink);
+    }
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .primary { background: var(--ink); color: #fff; }
+    .secondary {
+      background: rgba(255,255,255,0.8);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .stack { display: grid; gap: 20px; }
+    .card { padding: 18px; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .meta {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.52));
+    }
+    .note {
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.92rem;
+      margin-top: 14px;
+    }
+    @media (max-width: 980px) {
+      .main { grid-template-columns: 1fr; }
+      .controls { position: static; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .shell { padding: 18px; }
+      .stats, .button-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel hero">
+      <h1>Multichannel Oscillator Lab</h1>
+      <div class="sub">
+        A bridge between scalar Kuramoto and full Lohe. Each token carries multiple oscillator
+        channels, each channel evolves by linear-time mean-field coupling, and a lightweight
+        readout predicts future coherence-like order.
+      </div>
+    </section>
+
+    <section class="panel stats">
+      <div class="stat"><span>Samples</span><strong id="samplesStat">0</strong></div>
+      <div class="stat"><span>Channels</span><strong id="channelsStat">4</strong></div>
+      <div class="stat"><span>Train Loss</span><strong id="trainLossStat">-</strong></div>
+      <div class="stat"><span>Val Loss</span><strong id="valLossStat">-</strong></div>
+    </section>
+
+    <section class="main">
+      <aside class="panel controls">
+        <div class="group">
+          <div class="eyebrow">Geometry</div>
+          <label for="tokens">Tokens <span class="value" id="tokensValue">24</span></label>
+          <input id="tokens" type="range" min="8" max="96" step="4" value="24">
+
+          <label for="channels">Channels <span class="value" id="channelsValue">4</span></label>
+          <input id="channels" type="range" min="2" max="16" step="2" value="4">
+
+          <label for="samples">Dataset Size <span class="value" id="samplesValue">120</span></label>
+          <input id="samples" type="range" min="40" max="240" step="10" value="120">
+        </div>
+
+        <div class="group">
+          <div class="eyebrow">Dynamics</div>
+          <label for="coupling">Coupling <span class="value" id="couplingValue">0.80</span></label>
+          <input id="coupling" type="range" min="0.05" max="2.00" step="0.01" value="0.80">
+
+          <label for="crossCoupling">Cross-channel <span class="value" id="crossValue">0.12</span></label>
+          <input id="crossCoupling" type="range" min="0.00" max="0.60" step="0.01" value="0.12">
+
+          <label for="steps">Sync Steps <span class="value" id="stepsValue">12</span></label>
+          <input id="steps" type="range" min="2" max="30" step="1" value="12">
+        </div>
+
+        <div class="group">
+          <div class="eyebrow">Readout</div>
+          <label for="knots">Spline Knots <span class="value" id="knotsValue">9</span></label>
+          <input id="knots" type="range" min="5" max="17" step="2" value="9">
+
+          <label for="epochs">Epochs <span class="value" id="epochsValue">120</span></label>
+          <input id="epochs" type="range" min="20" max="300" step="10" value="120">
+
+          <label for="lr">Learning Rate <span class="value" id="lrValue">0.040</span></label>
+          <input id="lr" type="range" min="0.005" max="0.120" step="0.005" value="0.040">
+        </div>
+
+        <div class="button-row">
+          <button class="primary" id="generate">Generate</button>
+          <button class="primary" id="train">Train</button>
+          <button class="secondary" id="nextSample">Next Sample</button>
+          <button class="secondary" id="reset">Reset</button>
+        </div>
+
+        <div class="note">
+          Cost target: <code>O(tokens * channels * steps)</code> rather than quadratic token-token
+          attention. This is intended as the intermediate regime between scalar Kuramoto and
+          manifold-heavy Lohe.
+        </div>
+      </aside>
+
+      <div class="stack">
+        <section class="panel card">
+          <div class="head">
+            <h2>Channel Order Parameters</h2>
+            <div class="meta" id="orderMeta">mean-field trajectory by channel</div>
+          </div>
+          <canvas id="orderCanvas" width="920" height="280"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Token Channel States</h2>
+            <div class="meta" id="stateMeta">token x channel heatmap</div>
+          </div>
+          <canvas id="stateCanvas" width="920" height="320"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Training Curve</h2>
+            <div class="meta" id="lossMeta">lightweight KAN readout</div>
+          </div>
+          <canvas id="lossCanvas" width="920" height="260"></canvas>
+        </section>
+
+        <section class="panel card">
+          <div class="head">
+            <h2>Prediction Scatter</h2>
+            <div class="meta" id="scatterMeta">validation coherence proxy</div>
+          </div>
+          <canvas id="scatterCanvas" width="920" height="280"></canvas>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TAU = Math.PI * 2;
+
+    function mulberry32(seed) {
+      let state = seed >>> 0;
+      return function () {
+        state |= 0;
+        state = (state + 0x6D2B79F5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function triangularBasis(value, knots) {
+      const out = new Array(knots).fill(0);
+      const scaled = ((value + 1) / 2) * (knots - 1);
+      const left = Math.max(0, Math.min(knots - 2, Math.floor(scaled)));
+      const frac = scaled - left;
+      out[left] = 1 - frac;
+      out[left + 1] = frac;
+      return out;
+    }
+
+    class AdditiveKAN {
+      constructor(inputDim, knots) {
+        this.inputDim = inputDim;
+        this.knots = knots;
+        this.bias = 0;
+        this.weights = Array.from({ length: inputDim }, () =>
+          Array.from({ length: knots }, () => (Math.random() - 0.5) * 0.04)
+        );
+      }
+
+      predict(features) {
+        let sum = this.bias;
+        for (let i = 0; i < this.inputDim; i += 1) {
+          const basis = triangularBasis(features[i], this.knots);
+          for (let k = 0; k < this.knots; k += 1) sum += this.weights[i][k] * basis[k];
+        }
+        return Math.max(0, Math.min(1, sum));
+      }
+
+      train(dataset, epochs, lr) {
+        const split = Math.max(1, Math.floor(dataset.length * 0.8));
+        const train = dataset.slice(0, split);
+        const valid = dataset.slice(split);
+        const history = [];
+
+        for (let epoch = 0; epoch < epochs; epoch += 1) {
+          const grad = Array.from({ length: this.inputDim }, () => new Array(this.knots).fill(0));
+          let biasGrad = 0;
+          let trainLoss = 0;
+
+          for (const sample of train) {
+            const pred = this.predict(sample.features);
+            const error = pred - sample.target;
+            trainLoss += error * error;
+            biasGrad += 2 * error;
+            for (let i = 0; i < this.inputDim; i += 1) {
+              const basis = triangularBasis(sample.features[i], this.knots);
+              for (let k = 0; k < this.knots; k += 1) grad[i][k] += 2 * error * basis[k];
+            }
+          }
+
+          const scale = 1 / train.length;
+          this.bias -= lr * biasGrad * scale;
+          for (let i = 0; i < this.inputDim; i += 1) {
+            for (let k = 0; k < this.knots; k += 1) {
+              this.weights[i][k] -= lr * grad[i][k] * scale;
+            }
+          }
+
+          let valLoss = 0;
+          for (const sample of valid) {
+            const error = this.predict(sample.features) - sample.target;
+            valLoss += error * error;
+          }
+          history.push({
+            trainLoss: trainLoss / train.length,
+            valLoss: valid.length ? valLoss / valid.length : trainLoss / train.length
+          });
+        }
+
+        return {
+          history,
+          valid: valid.map((sample) => ({ truth: sample.target, pred: this.predict(sample.features) }))
+        };
+      }
+    }
+
+    const elements = {
+      tokens: document.getElementById("tokens"),
+      channels: document.getElementById("channels"),
+      samples: document.getElementById("samples"),
+      coupling: document.getElementById("coupling"),
+      crossCoupling: document.getElementById("crossCoupling"),
+      steps: document.getElementById("steps"),
+      knots: document.getElementById("knots"),
+      epochs: document.getElementById("epochs"),
+      lr: document.getElementById("lr"),
+      generate: document.getElementById("generate"),
+      train: document.getElementById("train"),
+      nextSample: document.getElementById("nextSample"),
+      reset: document.getElementById("reset"),
+      tokensValue: document.getElementById("tokensValue"),
+      channelsValue: document.getElementById("channelsValue"),
+      samplesValue: document.getElementById("samplesValue"),
+      couplingValue: document.getElementById("couplingValue"),
+      crossValue: document.getElementById("crossValue"),
+      stepsValue: document.getElementById("stepsValue"),
+      knotsValue: document.getElementById("knotsValue"),
+      epochsValue: document.getElementById("epochsValue"),
+      lrValue: document.getElementById("lrValue"),
+      samplesStat: document.getElementById("samplesStat"),
+      channelsStat: document.getElementById("channelsStat"),
+      trainLossStat: document.getElementById("trainLossStat"),
+      valLossStat: document.getElementById("valLossStat"),
+      orderMeta: document.getElementById("orderMeta"),
+      stateMeta: document.getElementById("stateMeta"),
+      lossMeta: document.getElementById("lossMeta"),
+      scatterMeta: document.getElementById("scatterMeta")
+    };
+
+    const orderCtx = document.getElementById("orderCanvas").getContext("2d");
+    const stateCtx = document.getElementById("stateCanvas").getContext("2d");
+    const lossCtx = document.getElementById("lossCanvas").getContext("2d");
+    const scatterCtx = document.getElementById("scatterCanvas").getContext("2d");
+
+    let dataset = [];
+    let currentSampleIndex = 0;
+    let model = null;
+    let history = [];
+    let validationPredictions = [];
+
+    function syncLabels() {
+      elements.tokensValue.textContent = elements.tokens.value;
+      elements.channelsValue.textContent = elements.channels.value;
+      elements.samplesValue.textContent = elements.samples.value;
+      elements.couplingValue.textContent = Number(elements.coupling.value).toFixed(2);
+      elements.crossValue.textContent = Number(elements.crossCoupling.value).toFixed(2);
+      elements.stepsValue.textContent = elements.steps.value;
+      elements.knotsValue.textContent = elements.knots.value;
+      elements.epochsValue.textContent = elements.epochs.value;
+      elements.lrValue.textContent = Number(elements.lr.value).toFixed(3);
+    }
+
+    function meanFieldStep(phases, freqs, coupling, crossCoupling) {
+      const tokenCount = phases.length;
+      const channels = phases[0].length;
+      const meanReal = new Array(channels).fill(0);
+      const meanImag = new Array(channels).fill(0);
+
+      for (let i = 0; i < tokenCount; i += 1) {
+        for (let c = 0; c < channels; c += 1) {
+          meanReal[c] += Math.cos(phases[i][c]);
+          meanImag[c] += Math.sin(phases[i][c]);
+        }
+      }
+      for (let c = 0; c < channels; c += 1) {
+        meanReal[c] /= tokenCount;
+        meanImag[c] /= tokenCount;
+      }
+
+      const next = Array.from({ length: tokenCount }, () => new Array(channels).fill(0));
+      for (let i = 0; i < tokenCount; i += 1) {
+        for (let c = 0; c < channels; c += 1) {
+          const meanPhase = Math.atan2(meanImag[c], meanReal[c]);
+          let cross = 0;
+          for (let d = 0; d < channels; d += 1) {
+            if (d !== c) cross += Math.sin(phases[i][d] - phases[i][c]);
+          }
+          next[i][c] = ((phases[i][c] + 0.05 * (
+            freqs[i][c] +
+            coupling * Math.sin(meanPhase - phases[i][c]) +
+            crossCoupling * cross
+          )) % TAU + TAU) % TAU;
+        }
+      }
+
+      return { next, meanReal, meanImag };
+    }
+
+    function channelOrder(meanReal, meanImag) {
+      return meanReal.map((real, idx) => Math.hypot(real, meanImag[idx]));
+    }
+
+    function buildSample(rng, tokenCount, channels, coupling, crossCoupling, steps) {
+      const phases = Array.from({ length: tokenCount }, () =>
+        Array.from({ length: channels }, () => rng() * TAU)
+      );
+      const freqs = Array.from({ length: tokenCount }, () =>
+        Array.from({ length: channels }, () => (rng() - 0.5) * 1.2)
+      );
+
+      const orderHistory = [];
+      let current = phases;
+      for (let step = 0; step < steps; step += 1) {
+        const { next, meanReal, meanImag } = meanFieldStep(current, freqs, coupling, crossCoupling);
+        orderHistory.push(channelOrder(meanReal, meanImag));
+        current = next;
+      }
+
+      const finalOrders = orderHistory[orderHistory.length - 1];
+      const target = finalOrders.reduce((sum, value) => sum + value, 0) / finalOrders.length;
+      const features = [];
+      for (let c = 0; c < channels; c += 1) {
+        let sumCos = 0;
+        let sumSin = 0;
+        let sumFreq = 0;
+        for (let i = 0; i < tokenCount; i += 1) {
+          sumCos += Math.cos(phases[i][c]);
+          sumSin += Math.sin(phases[i][c]);
+          sumFreq += freqs[i][c];
+        }
+        features.push(sumCos / tokenCount, sumSin / tokenCount, sumFreq / tokenCount);
+      }
+      features.push((coupling - 1.0) / 1.0, crossCoupling / 0.6);
+
+      return {
+        initial: phases,
+        freqs,
+        orderHistory,
+        features,
+        target
+      };
+    }
+
+    function buildDataset() {
+      const rng = mulberry32(17);
+      const tokenCount = Number(elements.tokens.value);
+      const channels = Number(elements.channels.value);
+      const sampleCount = Number(elements.samples.value);
+      const coupling = Number(elements.coupling.value);
+      const crossCoupling = Number(elements.crossCoupling.value);
+      const steps = Number(elements.steps.value);
+
+      dataset = Array.from({ length: sampleCount }, () =>
+        buildSample(rng, tokenCount, channels, coupling, crossCoupling, steps)
+      );
+      currentSampleIndex = 0;
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      history = [];
+      validationPredictions = [];
+      updateStats();
+      renderAll();
+    }
+
+    function updateStats() {
+      elements.samplesStat.textContent = String(dataset.length);
+      elements.channelsStat.textContent = elements.channels.value;
+      if (history.length) {
+        const last = history[history.length - 1];
+        elements.trainLossStat.textContent = last.trainLoss.toFixed(4);
+        elements.valLossStat.textContent = last.valLoss.toFixed(4);
+      } else {
+        elements.trainLossStat.textContent = "-";
+        elements.valLossStat.textContent = "-";
+      }
+    }
+
+    function trainModel() {
+      if (!dataset.length) buildDataset();
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      const result = model.train(dataset, Number(elements.epochs.value), Number(elements.lr.value));
+      history = result.history;
+      validationPredictions = result.valid;
+      updateStats();
+      renderAll();
+    }
+
+    function drawOrderHistory() {
+      const canvas = orderCtx.canvas;
+      orderCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!dataset.length) return;
+      const sample = dataset[currentSampleIndex];
+      const pad = { top: 18, right: 18, bottom: 30, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+      const colors = ["#235b63", "#bc5638", "#7d5f97", "#457b4d", "#a56a2a", "#3f88c5"];
+
+      sample.orderHistory.forEach((_, idx) => {
+        const x = pad.left + (idx / Math.max(1, sample.orderHistory.length - 1)) * plotW;
+        orderCtx.strokeStyle = "rgba(22, 32, 40, 0.08)";
+        orderCtx.beginPath();
+        orderCtx.moveTo(x, pad.top);
+        orderCtx.lineTo(x, pad.top + plotH);
+        orderCtx.stroke();
+      });
+
+      for (let c = 0; c < sample.orderHistory[0].length; c += 1) {
+        orderCtx.strokeStyle = colors[c % colors.length];
+        orderCtx.lineWidth = 2.1;
+        sample.orderHistory.forEach((point, idx) => {
+          const x = pad.left + (idx / Math.max(1, sample.orderHistory.length - 1)) * plotW;
+          const y = pad.top + (1 - point[c]) * plotH;
+          if (idx === 0) {
+            orderCtx.beginPath();
+            orderCtx.moveTo(x, y);
+          } else {
+            orderCtx.lineTo(x, y);
+          }
+        });
+        orderCtx.stroke();
+      }
+
+      elements.orderMeta.textContent = `${sample.orderHistory[0].length} channels | ${sample.orderHistory.length} mean-field steps`;
+    }
+
+    function drawStateHeatmap() {
+      const canvas = stateCtx.canvas;
+      stateCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!dataset.length) return;
+      const sample = dataset[currentSampleIndex];
+      const rows = sample.initial.length;
+      const cols = sample.initial[0].length;
+      const pad = 24;
+      const cellW = (canvas.width - pad * 2) / cols;
+      const cellH = (canvas.height - pad * 2) / rows;
+
+      sample.initial.forEach((row, r) => {
+        row.forEach((phase, c) => {
+          const hue = (phase / TAU) * 360;
+          stateCtx.fillStyle = `hsl(${hue} 68% 58%)`;
+          stateCtx.fillRect(pad + c * cellW, pad + r * cellH, cellW - 2, cellH - 2);
+        });
+      });
+      elements.stateMeta.textContent = `${rows} tokens x ${cols} channels`;
+    }
+
+    function drawLoss() {
+      const canvas = lossCtx.canvas;
+      lossCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!history.length) {
+        lossCtx.fillStyle = "rgba(22, 32, 40, 0.55)";
+        lossCtx.font = "14px IBM Plex Mono, monospace";
+        lossCtx.fillText("Train the readout to see loss curves.", 28, canvas.height / 2);
+        return;
+      }
+      const pad = { top: 18, right: 18, bottom: 30, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+      const maxLoss = Math.max(...history.map((d) => Math.max(d.trainLoss, d.valLoss)));
+
+      const drawLine = (key, color) => {
+        lossCtx.strokeStyle = color;
+        lossCtx.lineWidth = 2.2;
+        history.forEach((point, idx) => {
+          const x = pad.left + (idx / Math.max(1, history.length - 1)) * plotW;
+          const y = pad.top + (point[key] / maxLoss) * plotH;
+          if (idx === 0) {
+            lossCtx.beginPath();
+            lossCtx.moveTo(x, y);
+          } else {
+            lossCtx.lineTo(x, y);
+          }
+        });
+        lossCtx.stroke();
+      };
+      drawLine("trainLoss", "#235b63");
+      drawLine("valLoss", "#bc5638");
+      elements.lossMeta.textContent = `${history.length} epochs | additive KAN readout`;
+    }
+
+    function drawScatter() {
+      const canvas = scatterCtx.canvas;
+      scatterCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const pad = { top: 18, right: 18, bottom: 34, left: 42 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+
+      scatterCtx.strokeStyle = "rgba(22, 32, 40, 0.14)";
+      scatterCtx.beginPath();
+      scatterCtx.moveTo(pad.left, pad.top + plotH);
+      scatterCtx.lineTo(pad.left + plotW, pad.top);
+      scatterCtx.stroke();
+
+      validationPredictions.forEach((point) => {
+        const x = pad.left + point.truth * plotW;
+        const y = pad.top + (1 - point.pred) * plotH;
+        scatterCtx.fillStyle = "#235b63";
+        scatterCtx.beginPath();
+        scatterCtx.arc(x, y, 4, 0, TAU);
+        scatterCtx.fill();
+      });
+
+      elements.scatterMeta.textContent = `${validationPredictions.length} validation points`;
+    }
+
+    function renderAll() {
+      drawOrderHistory();
+      drawStateHeatmap();
+      drawLoss();
+      drawScatter();
+    }
+
+    [elements.tokens, elements.channels, elements.samples, elements.coupling, elements.crossCoupling, elements.steps, elements.knots, elements.epochs, elements.lr]
+      .forEach((input) => input.addEventListener("input", syncLabels));
+
+    elements.generate.addEventListener("click", buildDataset);
+    elements.train.addEventListener("click", trainModel);
+    elements.nextSample.addEventListener("click", () => {
+      if (!dataset.length) return;
+      currentSampleIndex = (currentSampleIndex + 1) % dataset.length;
+      renderAll();
+    });
+    elements.reset.addEventListener("click", () => {
+      if (!dataset.length) buildDataset();
+      model = new AdditiveKAN(dataset[0].features.length, Number(elements.knots.value));
+      history = [];
+      validationPredictions = [];
+      updateStats();
+      renderAll();
+    });
+
+    syncLabels();
+    buildDataset();
+  </script>
+</body>
+</html>

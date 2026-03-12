@@ -114,6 +114,24 @@ live token-to-oscillator preview are included in the page. Attention masks and
 per-token embedding vectors are also supported, along with a side-by-side raw /
 masked / embedding projection comparison view.
 
+## Multichannel Oscillator Lab
+
+Open the intermediate browser lab for multi-channel oscillator tokens with
+linear-time mean-field coupling:
+
+```text
+http://localhost:8000/multichannel_oscillator_lab.html
+```
+
+## Oscillator Model Benchmark
+
+Open the side-by-side benchmark page for scalar Kuramoto, token-KAN, and
+multichannel oscillator variants:
+
+```text
+http://localhost:8000/oscillator_model_benchmark.html
+```
+
 ## Interactive visualizer
 
 Start a local file server:
